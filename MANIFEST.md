@@ -179,7 +179,8 @@ Maintenance scripts and their curated or generated data. Run from the folder
 | `.github/workflows/validate.yaml` | CI: pip install, pylint, pytest | non-editable install |
 | `.github/workflows/deploy-pages.yaml` | CI: `make docs` → GitHub Pages | |
 | `.github/workflows/assign-issues.yaml` | assigns new and unassigned issues to the owner | |
-| `.github/workflows/approved-issue.yaml` | closes new contributors' PRs that don't reference an `approved` open issue | `pull_request_target`; never checks out PR code |
+| `.github/workflows/approved-issue.yaml` | closes new contributors' PRs without an approved issue | `workflow_run` after the trigger below; runs from the default branch; never checks out PR code |
+| `.github/workflows/approved-issue-trigger.yaml` | starts the approved-issue check for each opened, reopened, or edited PR | `pull_request`, read-only, runs no PR code |
 | `.github/check_manifest.py` | checks this file against `git ls-files` | |
 
 ## Don't read
