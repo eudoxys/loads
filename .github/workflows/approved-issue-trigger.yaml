@@ -1,0 +1,24 @@
+name: Approved issue trigger
+
+# Starts the approved-issue check (approved-issue.yaml) when a pull request is
+# opened, reopened, or edited. It runs with a read-only token, as every
+# pull_request run from a fork does, and does nothing else: the check itself
+# runs from main, through workflow_run, where it may comment and close.
+#
+# GitHub blocks pull_request_target in public repositories by default since
+# 2026-12-02, which is why the check is not a pull_request_target workflow.
+# A first-time contributor's run may wait for a maintainer's approval
+# (repository setting "Approval for running fork pull request workflows");
+# the check runs when this run completes.
+
+on:
+  pull_request:
+    types: [opened, reopened, edited]
+
+permissions: {}
+
+jobs:
+  trigger:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "pull request ${{ github.event.pull_request.number }}"
