@@ -204,7 +204,9 @@ class Floorarea(pd.DataFrame):
         else:
             fips = County(ST=state,COUNTY=county).FIPS
             if fips in data.FIPS.values.tolist():
-                super().__init__(data.set_index(["ST","FIPS"]).sort_index().loc[state,fips])
+                # a list key keeps a DataFrame when the county has only one
+                # row (a scalar key returns a Series)
+                super().__init__(data.set_index(["ST","FIPS"]).sort_index().loc[[(state,fips)]])
             else:
                 btypes = data.BUILDING_TYPE.unique()
                 super().__init__(pd.DataFrame({

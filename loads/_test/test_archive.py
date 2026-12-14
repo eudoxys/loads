@@ -29,6 +29,7 @@ from loads import residential as residential_module
 from loads import commercial as commercial_module
 from loads import industry as industry_module
 from loads import agriculture as agriculture_module
+from loads import total as total_module
 from loads.residential import Residential
 from loads.commercial import Commercial
 from loads.resstock import RESstock
@@ -175,7 +176,24 @@ def test_national_from_archive(real_archive,cls,name):
 
 @pytest.mark.network
 def test_total_from_archive(real_archive):
+    """`Total` loads from the archive (its own `T_...` file if archived, else the sector files)"""
+    data = Total(STATE,COUNTY)
+    assert os.path.exists(_local(real_archive,3,STATE,COUNTY,"T_elec_1h_sectors.csv.gz"))
+    sectors = [f"elec_{x}_MW" for x in Total.SECTORS]
+    assert list(data.columns) == sectors + ["elec_total_MW"]
+    assert data.index.name == "timestamp"
+    assert data["elec_total_MW"].sum() > 0
+    np.testing.assert_allclose(data["elec_total_MW"],data[sectors].sum(axis=1))
+
+class _LocalCache(Cache):
+    """`Cache` that ignores the archives, so `Total` must sum its sectors"""
+    def download(self):
+        return os.path.exists(self.pathname)
+
+@pytest.mark.network
+def test_total_sums_archived_sectors(real_archive,monkeypatch):
     """`Total` sums the archived sector files (nothing is built from source)"""
+    monkeypatch.setattr(total_module,"Cache",_LocalCache)
     data = Total(STATE,COUNTY)
     assert os.path.exists(_local(real_archive,1,STATE,COUNTY,"R.csv.gz"))
     assert os.path.exists(_local(real_archive,2,STATE,COUNTY,"C.csv.gz"))
