@@ -62,8 +62,10 @@ https://github.com/eudoxys/wecc) instead of being built.
 
   - The `network` tests read the real archive for Alameda County CA into an
     empty temporary cache (`RESstock`, `COMstock`, `Units`, `Floorarea`,
-    `Industry`, `Agriculture`, and the `Total` sector sum built from them), with every
-    original source pointed at an invalid host so a rebuild fails. They
+    `Industry`, `Agriculture`, `Total`'s own cache file, and the `Total`
+    sector sum built from the archived sector files with `Total`'s own file
+    kept out of reach), with every original source pointed at an invalid
+    host so a rebuild fails. They
     download about 25 MB and take about 20 seconds.
 
 	pytest test_archive.py
