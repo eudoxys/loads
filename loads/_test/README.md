@@ -70,6 +70,16 @@ https://github.com/eudoxys/wecc) instead of being built.
 
 	pytest test_archive.py
 
+Sector overlap test
+-------------------
+
+`test_sector_overlap.py` checks, offline on synthetic source files, that the
+NREL NAICS 11 (agriculture) energy is counted once: `Industry` leaves out
+NAICS 11 and `Agriculture` leaves out the end-use subtotal rows, so their sum
+equals the industry source total.
+
+	pytest test_sector_overlap.py
+
 Agent skill tests
 -----------------
 

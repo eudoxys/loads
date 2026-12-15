@@ -92,7 +92,8 @@ Raw stock columns use `{fuel}_{enduse}` (`elec_`, `gas_`, `oil_`, `lng_`
 
 **Time index.** Hourly, tz-aware UTC, index name `timestamp`, 8760 rows for the
 2018 reference year (8784 in leap years). RESstock/COMstock data is 2018 (AMY
-2018); industrial/agricultural is 2019. `Total.TRAINING_YEAR = 2018`.
+2018); the industrial/agricultural inventory is 2014 energy (NREL #97, published
+2018), with NAICS 11 in `Agriculture` only. `Total.TRAINING_YEAR = 2018`.
 
 **Location arguments.** Most classes take `state` (two-letter code) and
 `county` (name without "County", e.g. `"Alameda"`) and validate with

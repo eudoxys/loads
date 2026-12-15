@@ -39,7 +39,7 @@ reversed decision in place and note the date.
 | # | Decision |
 |---|---|
 | 1 | The county is the modeling unit. Network nodes are built by aggregating counties (`loads.aggregate`, `wecc/node_estimate.py`), never modeled directly. |
-| 2 | 2018 is the reference (training) year, because ResStock/ComStock 2018 AMY is the hourly source. Industrial and agricultural inventories are 2019 annual energy. `Total.TRAINING_YEAR = 2018`. |
+| 2 | 2018 is the reference (training) year, because ResStock/ComStock 2018 AMY is the hourly source. Industrial and agricultural inventories are 2014 annual energy (NREL #97, published 2018); NAICS 11 is counted in agriculture only, once (corrected 2026-12-15, #74: the inventories were described as 2019, and NAICS 11 was counted three times). `Total.TRAINING_YEAR = 2018`. |
 | 3 | Residential load is ResStock building-type shapes scaled by Census housing units; commercial load is ComStock building-type shapes scaled by OpenEI floor area. |
 | 4 | Industrial and agricultural load are spread evenly over the year (flat shape) unless a `loadshape` is supplied. They do not respond to weather. |
 | 5 | Other periods are predicted with a TSGAM (`tsgam_estimator`) fitted to the 2018 load and the county's NSRDB weather (`temperature_degF`, `humidity_pc` by default), on log load, by `Estimator` (decision 20). Edited 2026-11-11: the separate `Total` TSGAM (which also predicted `elec_dg_MW` from `direct_Wpms`, `diffuse_Wpms`) is removed. |
@@ -126,7 +126,7 @@ accessor takes `refresh:bool=False`.
 |---|---|---|
 | `RESstock`, `COMstock` | `timestamp` (2018) | `{fuel}_{enduse}` per building type |
 | `Residential`, `Commercial` | `timestamp` (2018) | `elec_{baseload,cooling,heating,total}_MW`, `nonelec_{...}_MW` |
-| `Industry`, `Agriculture` | `timestamp` (2019 shape) | `elec_`/`nonelec_` `baseload`, `total`, `net` (flat); cooling, heating, DG columns always zero |
+| `Industry`, `Agriculture` | `timestamp` (flat shape) | `elec_`/`nonelec_` `baseload`, `total`, `net` (flat); cooling, heating, DG columns always zero |
 | `DG` | `timestamp` | `elec_dg_MW` (≤ 0) |
 | `Total` | `timestamp` (2018) | `{fuel}_{residential,commercial,industrial,agricultural,transportation}_MW`, `{fuel}_total_MW` |
 | `Estimator` | `timestamp` (`years`) | weather, `enduse`; with `years=None` also `status` (`T`/`H`), `actual`, `prediction` |
@@ -147,7 +147,7 @@ either.
 | residential scale | US Census housing units | — | — |
 | commercial shape | NREL ComStock 2018 AMY (OEDI S3), by county | — (zero frame if a building type is absent) | — |
 | commercial scale | OpenEI #906 floor area | zero load (logged) | — |
-| industrial, agricultural | NREL county inventories (#97), 2019 | — | not checked against EIA |
+| industrial, agricultural | NREL county inventories (#97), 2014; NAICS 11 from the agriculture end-use rows only | — | not checked against EIA |
 | weather | NSRDB via `eudoxys/weather` | — | — |
 | DG (`DG`, `DG.merge`) | EIA-861M small-scale PV by state and month (`eia.Form861m`), allocated by county share of state load (`wecc/county_mwh.csv`), shaped by NSRDB GHI or dGen county profiles | state dGen profile for counties missing or all zero in dGen; NaN for months without EIA data | monthly county DG = EIA × load share |
 | DG (calibration) | NREL dGen nodal DG → `wecc/county_dg.csv.gz` | — | scaled to EIA small-scale PV (`county_dg_scale.py`) |
@@ -201,7 +201,7 @@ each county's `cf` sums to 1.
 ## Files and formats
 
 - Cache: `{cache dir}/loads/{version}/{state}/{county}/{code}.csv.gz`, codes
-  `R`, `C`, `T_{fuel}_1h_sectors` (`Total`, version 3), building types, `units`, `MWH_*`, `CF_*`.
+  `R`, `C`, `T_{fuel}_1h_sectors` (`Total`, version 4), building types, `units`, `MWH_*`, `CF_*`.
 - Checked-in outputs are `.csv.gz` with hourly UTC rows and `County ST`
   columns. Their sizes (18–82 MB) make the repo large to clone (see open
   questions).
