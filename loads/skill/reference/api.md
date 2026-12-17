@@ -58,7 +58,7 @@ plumbing; drops `year` and `dg`).
 
 ```python
 Residential(state: str, county: str, *, collect=None, refresh=False)
-Commercial(state: str, county: str, *, collect=None, refresh=False)
+Commercial(state: str, county: str, *, collect=None, unmatched=None, refresh=False)
 ```
 
 2018 hourly sector loads by category (see [data-model.md](data-model.md)).
@@ -67,8 +67,13 @@ units and rescales to Census housing units for `year=2018`, which the
 2020-2024 estimates table does not have, so `Units` falls back to its
 earliest year and logs a warning. `Commercial` sums the 14
 ComStock types and rescales stock floor area to OpenEI floor area,
-excluding apartments and unmatched area. `collect` overrides the end-use →
-category map (`COLLECT`). There is no year argument.
+excluding apartments and unmatched area. Unless `unmatched=False`, it then
+adds `Commercial.unmatched_energy(state, county)` (MWh/yr): the CBECS 2018
+electricity of service, other and vacant buildings, which ComStock does
+not model, allocated by the county's unmatched floor area and spread over
+the electric columns with the county's ComStock shape (non-electric
+columns unchanged). `collect` overrides the end-use → category map
+(`COLLECT`). There is no year argument.
 
 ## RESstock / COMstock
 

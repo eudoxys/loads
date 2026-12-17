@@ -154,7 +154,7 @@ class Total(pd.DataFrame):
         # identify location of cached results
         if self.CACHEDIR:
             Cache.CACHEDIR = self.CACHEDIR
-        cache = Cache(package="loads",version=4,path=[state,county,f"T_{fuel}_1h_sectors.csv.gz"])
+        cache = Cache(package="loads",version=5,path=[state,county,f"T_{fuel}_1h_sectors.csv.gz"])
 
         # load from cache
         data = None

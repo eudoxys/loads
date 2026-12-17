@@ -116,6 +116,20 @@ def test_sector_models_keyword_only_after_county():
         assert "year" not in p  # 2018 only
 
 
+def test_commercial_unmatched_documented():
+    # api.md: `unmatched` is keyword-only and on by default; the added load
+    # changes only the electric columns (issue #79)
+    p = params(loads.Commercial.__init__)
+    assert p["unmatched"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert p["unmatched"].default is None and loads.Commercial.UNMATCHED is True
+    idx = pd.date_range("2018-01-01", periods=48, freq="1h", tz="UTC")
+    frame = pd.DataFrame({"elec_baseload_MW": 1.0, "elec_cooling_MW": 0.5, "elec_heating_MW": 0.5,
+                          "elec_dg_MW": 0.0, "nonelec_total_MW": 3.0}, index=idx)
+    out = loads.Commercial._add_unmatched(frame, 48.0)
+    assert np.allclose(out["elec_total_MW"], 3.0) and np.allclose(out["elec_net_MW"], 3.0)
+    assert np.allclose(out["nonelec_total_MW"], 3.0)
+
+
 # --- CalibrateEnergyPeak -----------------------------------------------------------
 
 def _panel(months=("2020-07",), units=("Alameda CA", "Kern CA", "Washoe NV")):

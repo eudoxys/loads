@@ -99,6 +99,18 @@ https://github.com/eudoxys/wecc) instead of being built.
 
 	pytest test_archive.py
 
+Commercial unmatched load test
+------------------------------
+
+`test_commercial_unmatched.py` checks, offline on a synthetic floor area
+file, that `Commercial.unmatched_energy()` allocates the CBECS 2018 regional
+electricity of the service, other and vacant buildings by `no_match` floor
+area (filling suppressed regions from the national total), and that the
+added load follows the county's ComStock shape and keeps
+`elec_total_MW = baseload + cooling + heating` (issue #79).
+
+	pytest test_commercial_unmatched.py
+
 Sector overlap test
 -------------------
 

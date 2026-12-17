@@ -87,6 +87,10 @@ def archive(tmp_path,monkeypatch):
     monkeypatch.setattr(commercial_module,"COMstock",_FailStock)
     monkeypatch.setattr(commercial_module,"Floorarea",_fail)
 
+    # the unmatched load (#79) is added after the cache is read and needs
+    # the national floor area table; these tests check the cached file only
+    monkeypatch.setattr(Commercial,"UNMATCHED",False)
+
     return cachedir,expected
 
 @pytest.mark.parametrize("cls,name,version",[
@@ -178,7 +182,7 @@ def test_national_from_archive(real_archive,cls,name):
 def test_total_from_archive(real_archive):
     """`Total` loads from the archive (its own `T_...` file if archived, else the sector files)"""
     data = Total(STATE,COUNTY)
-    assert os.path.exists(_local(real_archive,4,STATE,COUNTY,"T_elec_1h_sectors.csv.gz"))
+    assert os.path.exists(_local(real_archive,5,STATE,COUNTY,"T_elec_1h_sectors.csv.gz"))
     sectors = [f"elec_{x}_MW" for x in Total.SECTORS]
     assert list(data.columns) == sectors + ["elec_total_MW"]
     assert data.index.name == "timestamp"

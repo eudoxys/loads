@@ -1,4 +1,4 @@
-# eudoxys/loads — package design (draft 2)
+# eudoxys/loads — package design (draft 3)
 
 Status: draft, 2026-10-22. Reconstructed from the code on `main` at
 `608b9c4` to record the design for version 1; the decisions below describe
@@ -7,7 +7,8 @@ numbers (`#n`) refer to `github.com/eudoxys/loads`. Draft 2, 2026-10-22:
 adds decision 19 and `skill/` (the agent skill merged from
 `eudoxys/loads-skill`), proposed in the PR that adds them. 2026-11-11: adds
 decision 20, which resolves open question 2 (`Total` only sums the sectors;
-`Estimator` is the prediction API).
+`Estimator` is the prediction API). Draft 3, 2026-12-17: adds decision 3b
+(commercial load of buildings outside ComStock, #79).
 
 ## Purpose
 
@@ -41,6 +42,7 @@ reversed decision in place and note the date.
 | 1 | The county is the modeling unit. Network nodes are built by aggregating counties (`loads.aggregate`, `wecc/node_estimate.py`), never modeled directly. |
 | 2 | 2018 is the reference (training) year, because ResStock/ComStock 2018 AMY is the hourly source. Industrial and agricultural inventories are 2014 annual energy (NREL #97, published 2018); NAICS 11 is counted in agriculture only, once (corrected 2026-12-15, #74: the inventories were described as 2019, and NAICS 11 was counted three times). `Total.TRAINING_YEAR = 2018`. |
 | 3 | Residential load is ResStock building-type shapes scaled by Census housing units; commercial load is ComStock building-type shapes scaled by OpenEI floor area. |
+| 3b | Commercial load also includes the electricity of the non-public buildings that ComStock does not model (CBECS 2018 service, other and vacant; about 118 TWh/yr): the CBECS 2018 census-region totals are allocated to counties by OpenEI `no_match` floor area and shaped like the county's ComStock electric load; non-electric load is not added. On by default, `Commercial(...,unmatched=False)` turns it off; it is added after `C.csv.gz` is read, so that cache holds ComStock load only. The public buildings in that floor area come from `eudoxys/public_services` (its decision 8). (#79, 2026-12-17) |
 | 4 | Industrial and agricultural load are spread evenly over the year (flat shape) unless a `loadshape` is supplied. They do not respond to weather. |
 | 5 | Other periods are predicted with a TSGAM (`tsgam`) fitted to the 2018 load and the county's NSRDB weather (`temperature_degF`, `humidity_pc` by default), on log load, by `Estimator` (decision 20). Edited 2026-11-11: the separate `Total` TSGAM (which also predicted `elec_dg_MW` from `direct_Wpms`, `diffuse_Wpms`) is removed. |
 | 6 | Every data accessor subclasses `pd.DataFrame` and does its work in `__init__`; `Units` subclasses `float`. |
@@ -92,7 +94,7 @@ loads/
   floorarea.py       Floorarea(state=None,county=None,year=None,refresh=False)
   # sector models
   residential.py     Residential(state,county,*,collect=None,refresh=False)
-  commercial.py      Commercial(state,county,*,collect=None,refresh=False)
+  commercial.py      Commercial(state,county,*,collect=None,unmatched=None,refresh=False)
   industry.py        Industry(state=None,county=None,loadshape=None,refresh=False)
   agriculture.py     Agriculture(state=None,county=None,loadshape=None,refresh=False)
   transportation.py  Transportation() -> NotImplementedError
@@ -162,6 +164,7 @@ either.
 | residential scale | US Census housing units | — | — |
 | commercial shape | NREL ComStock 2018 AMY (OEDI S3), by county | — (zero frame if a building type is absent) | — |
 | commercial scale | OpenEI #906 floor area | zero load (logged) | — |
+| commercial, buildings outside ComStock (decision 3b) | CBECS 2018 Tables C15 (region) and C13 (national, for suppressed cells) | flat baseload where the county has no ComStock load | allocated by OpenEI `no_match` floor area |
 | industrial, agricultural | NREL county inventories (#97), 2014; NAICS 11 from the agriculture end-use rows only | — | not checked against EIA |
 | weather | NSRDB via `eudoxys/weather` | — | — |
 | DG (`DG`, `DG.merge`) | EIA-861M small-scale PV by state and month (`eia.Form861m`), allocated by county share of state load (`wecc/county_mwh.csv`), shaped by NSRDB GHI or dGen county profiles | state dGen profile for counties missing or all zero in dGen; NaN for months without EIA data | monthly county DG = EIA × load share |
@@ -226,7 +229,7 @@ each county's `cf` sums to 1.
 ## Files and formats
 
 - Cache: `{cache dir}/loads/{version}/{state}/{county}/{code}.csv.gz`, codes
-  `R`, `C`, `T_{fuel}_1h_sectors` (`Total`, version 4), building types, `units`, `MWH_*`, `CF_*`.
+  `R`, `C`, `T_{fuel}_1h_sectors` (`Total`, version 5), building types, `units`, `MWH_*`, `CF_*`.
 - Checked-in outputs are `.csv.gz` with hourly UTC rows and `County ST`
   columns. Their sizes (18–82 MB) make the repo large to clone (see open
   questions).

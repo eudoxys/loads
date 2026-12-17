@@ -10,6 +10,7 @@ question. Summarized from the `loads` package docstring and source
 ```
 ResStock 2018 (5 types) ─┐ × Census housing units ─────────► Residential
 ComStock 2018 (14 types) ┘ × OpenEI floor area (no apts) ──► Commercial
+CBECS 2018 service/other/vacant × unmatched floor area ────► Commercial
 NLR #97 county inventories, annual → average MW, flat ───────► Industry, Agriculture
 transportation ──────────────────────────────────────────────► 0
                       Σ sectors (2018)                         →  Total
@@ -27,7 +28,11 @@ one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate 
    and rescaled to Census housing units (the 2020s estimates; `Units`
    falls back to their earliest year for 2018). Commercial is rescaled from
    stock floor area to OpenEI floor area, excluding apartments (counted in
-   residential) and unmatched floor area.
+   residential) and unmatched floor area. The CBECS 2018 census-region
+   electricity of service, other and vacant buildings (not in ComStock;
+   about 118 TWh/yr) is then allocated by unmatched floor area and added
+   with the county's ComStock electric shape (`unmatched=False` turns it
+   off). Public buildings in that floor area are left to `public_services`.
 3. **Industry and agriculture.** Annual county energy from NLR submission
    #97 (TBtu/yr → MW average). No hourly, daily or seasonal shape; not
    weather-driven; not checked against EIA.
