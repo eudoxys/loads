@@ -17,17 +17,17 @@ which outputs the following
 
                                elec_baseload_MW  ...  nonelec_total_MW
     timestamp                                    ...
-    2018-01-01 00:00:00+00:00         1302.4337  ...          530.8230
-    2018-01-01 01:00:00+00:00         1278.7185  ...          601.4498
-    2018-01-01 02:00:00+00:00         1187.3559  ...          676.6662
-    2018-01-01 03:00:00+00:00         1098.1876  ...          677.1097
-    2018-01-01 04:00:00+00:00         1021.7827  ...          621.0280
+    2018-01-01 00:00:00+00:00          742.0372  ...          268.0865
+    2018-01-01 01:00:00+00:00          728.5259  ...          303.7559
+    2018-01-01 02:00:00+00:00          676.4737  ...          341.7431
+    2018-01-01 03:00:00+00:00          625.6717  ...          341.9671
+    2018-01-01 04:00:00+00:00          582.1414  ...          313.6436
     ...                                     ...  ...               ...
-    2018-12-31 19:00:00+00:00         1610.1920  ...          849.0425
-    2018-12-31 20:00:00+00:00         1619.8298  ...          753.1261
-    2018-12-31 21:00:00+00:00         1589.6403  ...          664.3381
-    2018-12-31 22:00:00+00:00         1513.8585  ...          584.5360
-    2018-12-31 23:00:00+00:00         1379.7961  ...          507.9539
+    2018-12-31 19:00:00+00:00          917.3766  ...          428.7999
+    2018-12-31 20:00:00+00:00          922.8676  ...          380.3583
+    2018-12-31 21:00:00+00:00          905.6677  ...          335.5169
+    2018-12-31 22:00:00+00:00          862.4924  ...          295.2137
+    2018-12-31 23:00:00+00:00          786.1129  ...          256.5368
 
     [8760 rows x 10 columns]
 
@@ -45,16 +45,23 @@ Caveats
    commercial floor area is distributed pro rata to the Comstock building
    types in proportion to their Comstock floor areas.
 
-3. The example output above was generated before the fix for issue #17
-   and overstates the load in counties with significant apartment or
-   unmatched floor area.
+3. The electric load of the non-public buildings in the unmatched floor
+   area (CBECS service, other and vacant buildings, about 118 TWh/yr
+   nationally) is added with the county's ComStock shape unless
+   `unmatched=False` (see `Commercial.unmatched_energy()` and
+   [issue #79](https://github.com/eudoxys/loads/issues/79)). In Alameda
+   County CA it adds 695 GWh/yr (12.8%). The public buildings in that floor
+   area (public assembly, public order and safety, religious worship) are
+   supplied by the `public_services` package and are not included.
+   Non-electric loads of the unmatched floor area are not added.
 """
 
 import logging
 
+import numpy as np
 import pandas as pd
 
-from fips import States, Counties
+from fips import States, Counties, County
 from loads.floorarea import Floorarea
 from loads.comstock import COMstock
 from cache import Cache
@@ -125,6 +132,36 @@ class Commercial(pd.DataFrame):
     Comstock loads (apartments are included in `Residential` and unmatched
     floor area has no Comstock building type)"""
 
+    UNMATCHED = True
+    """Default of the `unmatched` argument"""
+
+    CENSUS_REGIONS = {
+        **{x:"Northeast" for x in ["CT","ME","MA","NH","RI","VT","NJ","NY","PA"]},
+        **{x:"Midwest" for x in ["IL","IN","MI","OH","WI","IA","KS","MN","MO","NE","ND","SD"]},
+        **{x:"South" for x in ["DE","DC","FL","GA","MD","NC","SC","VA","WV",
+            "AL","KY","MS","TN","AR","LA","OK","TX"]},
+        **{x:"West" for x in ["AZ","CO","ID","MT","NV","NM","UT","WY",
+            "AK","CA","HI","OR","WA"]},
+        }
+    """Census region of each state (used to allocate `UNMATCHED_BKWH`)"""
+
+    UNMATCHED_BKWH = pd.DataFrame({
+        "service": [9,12,15,8],
+        "other": [23,14,20,12],
+        "vacant": [np.nan,2,2,np.nan],
+        },index=["Northeast","Midwest","South","West"])
+    """CBECS 2018 Table C15 electricity consumption (billion kWh) of the
+    non-public building activities that have no ComStock building type, by
+    census region (NaN is a suppressed cell, filled from
+    `UNMATCHED_NATIONAL_TBTU`)"""
+
+    UNMATCHED_NATIONAL_TBTU = {"service":153,"other":239,"vacant":16}
+    """CBECS 2018 Table C13 national site electricity (trillion Btu) of the
+    activities in `UNMATCHED_BKWH`"""
+
+    _unmatched = None
+    """@private County unmatched energy (MWh/yr) by FIPS code"""
+
     _states = None
     """States database"""
 
@@ -137,6 +174,7 @@ class Commercial(pd.DataFrame):
         county:str,
         *,
         collect:dict[str,list[str]]=None,
+        unmatched:bool=None,
         refresh:bool=False,
         ):
         """Construct building types data frame
@@ -150,6 +188,10 @@ class Commercial(pd.DataFrame):
 
           - `collect`: specify how COMstock columns are collected (default is `COLLECT`)
 
+          - `unmatched`: add the electric load of the non-public buildings
+            that have no ComStock building type (default is `UNMATCHED`,
+            i.e., `True`; see `unmatched_energy()`)
+
           - `refresh`: force cache refresh from source data
 
         Description
@@ -158,6 +200,16 @@ class Commercial(pd.DataFrame):
         This class compiles the building type data for a county by collecting
         COMstock columns, scaling by the floor area, and computing total
         electric and non-electric loads in MW.
+
+        When `unmatched` is `True`, the annual electric energy of the
+        service, other and vacant buildings that ComStock does not model
+        (`unmatched_energy()`) is added to `elec_baseload_MW`,
+        `elec_cooling_MW` and `elec_heating_MW` in proportion to the
+        county's ComStock electric load in each hour, i.e., with the
+        county's mean ComStock shape, and `elec_total_MW` and `elec_net_MW`
+        are updated. If the county has no ComStock electric load, the energy
+        is added to `elec_baseload_MW` as a flat load. Non-electric columns
+        are not changed.
 
         With the default `collect`, the result is cached as `C.csv.gz`. When
         the file is not in the local cache, it is downloaded from the `cache`
@@ -175,10 +227,14 @@ class Commercial(pd.DataFrame):
           - `refresh=True` always rebuilds the result from COMstock data and
             never downloads it from the archive.
 
+          - The cache (`C.csv.gz`) holds the ComStock load only; the
+            unmatched load is added after the cache is read, so the cached
+            and archived files are the same with either `unmatched` value.
+
           - The archive holds only the latest version of each file, so an
             archived file is assumed to match this cache version.
         """
-        # pylint: disable=too-many-locals
+        # pylint: disable=too-many-locals,too-many-branches,too-many-statements
 
         # load state database
         if Commercial._states is None:
@@ -301,11 +357,125 @@ class Commercial(pd.DataFrame):
                     compression="gzip" if cache.pathname.endswith(".gz") else None,
                     )
 
+        # add the load of the non-public buildings that ComStock does not
+        # model (see issue #79)
+        if unmatched is None:
+            unmatched = self.UNMATCHED
+        if unmatched:
+            data = self._add_unmatched(data,self.unmatched_energy(state,county))
+
         # name the date/time index
         data.index.name = "timestamp"
 
         # all done
         super().__init__(data[sorted(data.columns)])
+
+    @classmethod
+    def unmatched_energy(cls,state:str,county:str) -> float:
+        """Get the annual electric energy of buildings outside ComStock
+
+        Arguments
+        ---------
+
+          - `state`: the state abbreviation
+
+          - `county`: the county name
+
+        Returns
+        -------
+
+          - `float`: annual electric energy (MWh/yr, 2018 basis) of the
+            non-public building activities that have no ComStock building
+            type in the county
+
+        Description
+        -----------
+
+        The OpenEI floor area inventory (`Floorarea`) has a `no_match`
+        building type for floor area that has no DOE prototype, and hence
+        no ComStock building type. CBECS 2018 lists the activities in that
+        floor area: public assembly, public order and safety, religious
+        worship, service, other and vacant. The public activities are
+        supplied by the `public_services` package
+        (https://github.com/eudoxys/public_services). This method supplies
+        the others.
+
+        The CBECS 2018 electricity of the service, other and vacant
+        activities in each census region (`UNMATCHED_BKWH`; about 119
+        TWh/yr in total) is allocated to the counties of the region in
+        proportion to their `no_match` floor area. Suppressed regional
+        values are filled from the national total
+        (`UNMATCHED_NATIONAL_TBTU`) less the published regions, split among
+        the suppressed regions by `no_match` floor area. A county with no
+        `no_match` floor area gets zero.
+
+        Caveats
+        -------
+
+          - The `no_match` floor area also holds the public activities, so
+            the allocation key assumes the non-public share of that floor
+            area is the same in every county of a census region.
+
+          - The CBECS regional values are rounded to the nearest billion
+            kWh.
+
+        Examples
+        --------
+
+            from loads.commercial import Commercial
+            print(Commercial.unmatched_energy("CA","Alameda"))
+
+        References
+        ----------
+
+          - https://www.eia.gov/consumption/commercial/data/2018/ (Tables
+            C13 and C15)
+
+          - https://data.openei.org/submissions/906
+        """
+        if cls._unmatched is None:
+            if cls.CACHEDIR:
+                Cache.CACHEDIR = cls.CACHEDIR
+            data = Floorarea()
+            data = data[data.BUILDING_TYPE == "+".join(Floorarea.BUILDING_TYPES["no_match"])]
+            data = data.assign(REGION=data.ST.map(cls.CENSUS_REGIONS)).dropna(subset=["REGION"])
+            area = data.groupby("REGION").FLOORAREA.sum().reindex(cls.UNMATCHED_BKWH.index,fill_value=0.0)
+
+            # fill suppressed regional values from the national total
+            energy = cls.UNMATCHED_BKWH.copy()
+            for activity,tbtu in cls.UNMATCHED_NATIONAL_TBTU.items():
+                missing = energy[activity].isna()
+                if missing.any():
+                    rest = max(tbtu / 3.412 - energy.loc[~missing,activity].sum(),0.0)
+                    energy.loc[missing,activity] = rest * area[missing] / area[missing].sum()
+
+            # allocate regional energy (billion kWh -> MWh) by floor area share
+            region_mwh = energy.sum(axis=1) * 1e6
+            mwh = data.FLOORAREA / data.REGION.map(area) * data.REGION.map(region_mwh)
+            cls._unmatched = mwh.groupby(data.FIPS).sum()
+
+        fips = County(ST=state,COUNTY=county).FIPS
+        return float(cls._unmatched.get(fips,0.0))
+
+    @staticmethod
+    def _add_unmatched(data:pd.DataFrame,mwh:float) -> pd.DataFrame:
+        """@private Add annual energy `mwh` to the electric columns with the frame's shape"""
+        columns = [f"elec_{x}_MW" for x in ["baseload","cooling","heating"] if f"elec_{x}_MW" in data.columns]
+        if mwh <= 0 or not columns:
+            _logger.debug(f"no unmatched load added ({mwh=}, {columns=})")
+            return data
+        data = data.copy()
+        modeled = data[columns].sum().sum() # MWh, since rows are hourly
+        if modeled > 0:
+            data[columns] = data[columns] * (1 + mwh / modeled)
+        else:
+            _logger.debug(f"no ComStock electric load; {mwh=} added as a flat load")
+            data["elec_baseload_MW"] = data.get("elec_baseload_MW",0.0) + mwh / len(data)
+            columns = [f"elec_{x}_MW" for x in ["baseload","cooling","heating"] if f"elec_{x}_MW" in data.columns]
+        data["elec_total_MW"] = data[columns].sum(axis=1)
+        dg = data["elec_dg_MW"].abs() if "elec_dg_MW" in data.columns else 0.0
+        data["elec_net_MW"] = data["elec_total_MW"] - dg
+        return data[sorted(data.columns)].round(4)
 
     @classmethod
     def makeargs(cls,**kwargs):

@@ -100,7 +100,10 @@ How the estimate is produced
     by US Census housing-unit counts.
 
   - Commercial load uses NLR ComStock 2018 building-type load shapes, scaled
-    by OpenEI commercial floor area.
+    by OpenEI commercial floor area, plus the CBECS 2018 electricity of the
+    service, other and vacant buildings that ComStock does not model,
+    allocated by their floor area and shaped like the county's ComStock
+    load.
 
   - Industrial and agricultural load spread each county's annual energy from
     NLR county inventories evenly over the year (a flat load shape).

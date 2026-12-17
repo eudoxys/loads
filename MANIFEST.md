@@ -38,7 +38,7 @@ Update this file in the same PR that adds, moves, or deletes a file.
 | `loads/units.py` | `Units`: Census housing units (a `float`) | scales residential |
 | `loads/floorarea.py` | `Floorarea`: OpenEI commercial floor area | scales commercial; tested by `_test/test_floorarea.py` |
 | `loads/residential.py` | `Residential`: ResStock → `elec_*_MW`/`nonelec_*_MW` | cache `R.csv.gz` v1; archive use tested by `_test/test_archive.py` |
-| `loads/commercial.py` | `Commercial`: ComStock → `elec_*_MW`/`nonelec_*_MW` | cache `C.csv.gz` v2; archive use tested by `_test/test_archive.py` |
+| `loads/commercial.py` | `Commercial`: ComStock → `elec_*_MW`/`nonelec_*_MW`, plus buildings outside ComStock (CBECS, #79) | cache `C.csv.gz` v2 (ComStock only); archive use tested by `_test/test_archive.py`; unmatched load by `_test/test_commercial_unmatched.py` |
 | `loads/industry.py` | `Industry`: NREL county industrial energy, flat shape, without NAICS 11 | 2014 data; NAICS 11 is in `Agriculture` (tested by `_test/test_sector_overlap.py`) |
 | `loads/agriculture.py` | `Agriculture`: NREL county agricultural energy (NAICS 11), flat shape | 2014 data; end-use rows only, subtotal rows left out |
 | `loads/transportation.py` | `Transportation`: stub | raises `NotImplementedError`; `Total` uses 0 |
@@ -139,6 +139,7 @@ Maintenance scripts and their curated or generated data. Run from the folder
 | `loads/_test/test_calibrate.py` | `CalibrateEnergyPeak` on all WECC counties, August 2020 | network; skipped unless the cache holds the inputs |
 | `loads/_test/test_archive.py` | classes download cache files from the cache archive instead of rebuilding | `Residential`/`Commercial` tests fast, offline (`file://` archive); others `network` (real archive, Alameda CA, about 25 MB) |
 | `loads/_test/test_energy.py` | `Energy` with a stubbed `Estimator` | fast, offline |
+| `loads/_test/test_commercial_unmatched.py` | `Commercial` unmatched load: CBECS allocation by `no_match` floor area, shape and totals (#79) | fast, offline (synthetic cache file) |
 | `loads/_test/test_floorarea.py` | `Floorarea` county selection, including one-row counties (#72) | fast, offline (synthetic cache file) |
 | `loads/_test/test_sector_overlap.py` | `Industry` + `Agriculture` count NAICS 11 energy once | fast, offline (synthetic source files) |
 | `loads/_test/test_estimator.py` | `Estimator` holdout, year handling and sampling | sampling and fold tests offline; the rest network (weather, stock data) |
