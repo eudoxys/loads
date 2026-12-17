@@ -1,14 +1,18 @@
 """Industrial load data
 
 Collects industrial load data at state/county level. Data is based on [NREL US
-County-Level Industrial Energy Use](https://data.nrel.gov/submissions/97).
+County-Level Industrial Energy Use](https://data.nrel.gov/submissions/97),
+which describes 2014 energy use.
 
 Industrial non-electric total load and electric net load are converted from
 total annual energy use to average MWh/h assuming a flat load. If you wish to
 impose a load shape, use the `loadshape` argument of the
 `loads.industry.Industry` constructor. 
 
-All industries in each county are aggregated. 
+All industries in each county are aggregated, except agriculture, forestry,
+fishing and hunting (NAICS 11, see `Industry.EXCLUDE_NAICS`), which
+`loads.agriculture.Agriculture` reports, so that `loads.total.Total` counts it
+once.
 
 The data frame also contains the columns `elec_cooling_MW`,
 `elec_heating_MW`, `elec_dg_MW`, `nonelec_cooling_MW`, and
@@ -27,17 +31,17 @@ which outputs the following
 
                           nonelec_total_MW  elec_net_MW  elec_baseload_MW  elec_total_MW  nonelec_baseload_MW
     state county                                                                                             
-    AK    Aleutians East         41.933534    15.655625         15.655625      15.655625            41.933534
+    AK    Aleutians East         41.336819    15.518773         15.518773      15.518773            41.336819
           Aleutians West         42.319171    16.922788         16.922788      16.922788            42.319171
-          Anchorage             168.897481    39.530040         39.530040      39.530040           168.897481
+          Anchorage             165.521716    38.824554         38.824554      38.824554           165.521716
           Bethel                 15.566359     7.720212          7.720212       7.720212            15.566359
           Bristol Bay             0.226564     0.044128          0.044128       0.044128             0.226564
     ...                                ...          ...               ...            ...                  ...
-    WY    Sweetwater           2699.670664    85.240132         85.240132      85.240132          2699.670664
-          Teton                  19.056917     2.809565          2.809565       2.809565            19.056917
-          Uinta                 238.257039    11.872925         11.872925      11.872925           238.257039
-          Washakie               65.464650     7.581157          7.581157       7.581157            65.464650
-          Weston                113.971320    16.414641         16.414641      16.414641           113.971320
+    WY    Sweetwater           2697.327664    84.300090         84.300090      84.300090          2697.327664
+          Teton                  18.007022     2.287564          2.287564       2.287564            18.007022
+          Uinta                 234.985325    10.562660         10.562660      10.562660           234.985325
+          Washakie               62.965304     6.592149          6.592149       6.592149            62.965304
+          Weston                111.302053    15.328077         15.328077      15.328077           111.302053
 
 Get the industrial load data for all California counties using the command
 
@@ -47,14 +51,14 @@ which outputs the following
 
                      nonelec_total_MW  elec_net_MW  elec_baseload_MW  elec_total_MW  nonelec_baseload_MW
     county                                                                                              
-    Alameda                485.513443   223.618361        223.618361     223.618361           485.513443
-    Alpine                   0.106659     0.043838          0.043838       0.043838             0.106659
+    Alameda                478.038684   220.167857        220.167857     220.167857           478.038684
+    Alpine                   0.036415     0.012809          0.012809       0.012809             0.036415
     .
     .
     .
-    Ventura                641.076206   243.793152        243.793152     243.793152           641.076206
-    Yolo                   264.316616    51.424299         51.424299      51.424299           264.316616
-    Yuba                    23.722993     9.363254          9.363254       9.363254            23.722993
+    Ventura                595.503367   216.603949        216.603949     216.603949           595.503367
+    Yolo                   234.586580    38.479774         38.479774      38.479774           234.586580
+    Yuba                    6.694403     1.819940          1.819940       1.819940             6.694403
 
 Get the industrial load data for Alameda County in California using the command
 
@@ -64,11 +68,11 @@ which outputs the following
 
                                  CA
                             Alameda
-    nonelec_total_MW     485.513443
-    elec_net_MW          223.618361
-    elec_baseload_MW     223.618361
-    elec_total_MW        223.618361
-    nonelec_baseload_MW  485.513443
+    nonelec_total_MW     478.038684
+    elec_net_MW          220.167857
+    elec_baseload_MW     220.167857
+    elec_total_MW        220.167857
+    nonelec_baseload_MW  478.038684
 
 Generate a load shape for Alameda County CA from a Pandas data frame using the command
 
@@ -84,10 +88,10 @@ Generate a load shape for Alameda County CA from a Pandas data frame using the c
 which outputs the following
 
                                elec_baseload_MW  elec_net_MW  elec_total_MW  nonelec_baseload_MW  nonelec_total_MW
-    2018-01-01 00:00:00+00:00         22.361836    22.361836      22.361836            48.551344         48.551344
-    2018-01-01 01:00:00+00:00         44.723672    44.723672      44.723672            97.102689         97.102689
-    2018-01-01 02:00:00+00:00         67.085508    67.085508      67.085508           145.654033        145.654033
-    2018-01-01 03:00:00+00:00         44.723672    44.723672      44.723672            97.102689         97.102689
+    2018-01-01 00:00:00+00:00         22.016786    22.016786      22.016786            47.803868         47.803868
+    2018-01-01 01:00:00+00:00         44.033571    44.033571      44.033571            95.607737         95.607737
+    2018-01-01 02:00:00+00:00         66.050357    66.050357      66.050357           143.411605        143.411605
+    2018-01-01 03:00:00+00:00         44.033571    44.033571      44.033571            95.607737         95.607737
 
 Generate a load shape for Alameda County CA from a dict using the command
 
@@ -102,15 +106,15 @@ Generate a load shape for Alameda County CA from a dict using the command
 which output the following
 
                                elec_baseload_MW  elec_net_MW  elec_total_MW  nonelec_baseload_MW  nonelec_total_MW
-    2020-08-01 00:00:00+00:00         22.361836    22.361836      22.361836            48.551344         48.551344
-    2020-08-01 01:00:00+00:00         44.723672    44.723672      44.723672            97.102689         97.102689
-    2020-08-01 02:00:00+00:00         67.085508    67.085508      67.085508           145.654033        145.654033
+    2020-08-01 00:00:00+00:00         22.016786    22.016786      22.016786            47.803868         47.803868
+    2020-08-01 01:00:00+00:00         44.033571    44.033571      44.033571            95.607737         95.607737
+    2020-08-01 02:00:00+00:00         66.050357    66.050357      66.050357           143.411605        143.411605
     .
     .
     .
-    2020-08-01 22:00:00+00:00         67.085508    67.085508      67.085508           145.654033        145.654033
-    2020-08-01 23:00:00+00:00         44.723672    44.723672      44.723672            97.102689         97.102689
-    2020-08-02 00:00:00+00:00         22.361836    22.361836      22.361836            48.551344         48.551344
+    2020-08-01 22:00:00+00:00         66.050357    66.050357      66.050357           143.411605        143.411605
+    2020-08-01 23:00:00+00:00         44.033571    44.033571      44.033571            95.607737         95.607737
+    2020-08-02 00:00:00+00:00         22.016786    22.016786      22.016786            47.803868         47.803868
 
 Caveats
 -------
@@ -121,6 +125,11 @@ Caveats
 
   - A county that has no industrial data in the NREL source has zero
     industrial load.
+
+  - The NREL source allocates national energy use to counties in proportion
+    to establishment counts by NAICS code and employment class. A county with
+    one very large plant (e.g., the Morenci copper mine in Greenlee AZ) can
+    therefore be underestimated by an order of magnitude.
 
   - Many industries have cooling and heating loads that are weather sensitive.
     However there is no data available to enable computing this sensitivity.
@@ -155,6 +164,10 @@ class Industry(pd.DataFrame):
 
     SOURCE = "https://data.nlr.gov/system/files/97/County_industry_energy_use.gz"
     """Source of industry energy use data"""
+
+    EXCLUDE_NAICS = ("11",)
+    """NAICS code prefixes left out of industry because `loads.agriculture.Agriculture`
+    reports them (NAICS 11 is agriculture, forestry, fishing and hunting)"""
 
     COLUMNS = {
         "fips_matching":None,
@@ -254,6 +267,10 @@ class Industry(pd.DataFrame):
                 except Exception as err:
                     _logger.error(f"url={self.SOURCE}, {err=}")
                     raise
+
+            # leave out the industries reported by Agriculture, so that the
+            # NAICS 11 energy is counted once in Total (see issue #74)
+            data = data[~data["naics"].astype(str).str.startswith(self.EXCLUDE_NAICS)]
 
             # remove unwanted columns, aggregate, and convert from TBTU/y to MWh/h
             data = data\

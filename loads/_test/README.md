@@ -62,11 +62,23 @@ https://github.com/eudoxys/wecc) instead of being built.
 
   - The `network` tests read the real archive for Alameda County CA into an
     empty temporary cache (`RESstock`, `COMstock`, `Units`, `Floorarea`,
-    `Industry`, `Agriculture`, and the `Total` sector sum built from them), with every
-    original source pointed at an invalid host so a rebuild fails. They
+    `Industry`, `Agriculture`, `Total`'s own cache file, and the `Total`
+    sector sum built from the archived sector files with `Total`'s own file
+    kept out of reach), with every original source pointed at an invalid
+    host so a rebuild fails. They
     download about 25 MB and take about 20 seconds.
 
 	pytest test_archive.py
+
+Sector overlap test
+-------------------
+
+`test_sector_overlap.py` checks, offline on synthetic source files, that the
+NREL NAICS 11 (agriculture) energy is counted once: `Industry` leaves out
+NAICS 11 and `Agriculture` leaves out the end-use subtotal rows, so their sum
+equals the industry source total.
+
+	pytest test_sector_overlap.py
 
 Agent skill tests
 -----------------
