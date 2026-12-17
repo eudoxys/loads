@@ -33,7 +33,7 @@ UTC calendar months.
 
 | Input | File | Basis |
 | ----- | ---- | ----- |
-| Gross county load $X$ | cache `loads/0/_validate/calibrate_X_2020.csv.gz` | TSGAM prediction of `elec_total_MW` for each of the 407 WECC counties with 2020 weather; excludes rooftop PV |
+| Gross county load $X$ | cache `loads/1/_validate/calibrate_X_2020.csv.gz` | `Estimator` TSGAM estimate of `elec_total_MW` for each of the 407 WECC counties with 2020 weather; excludes rooftop PV |
 | Rooftop PV (DG) $D$ | `loads/wecc/county_dg.csv.gz` | unscaled county rooftop PV output (MW, positive); counties missing from it have no DG (see below) |
 | State energy targets | `loads/_test/data/energy_target.csv` | monthly net-load energy (MWh) of the 13 WECC states |
 | Regional peak targets | `loads/_test/data/peak_target.csv` | monthly CAISO and WECC peak demand (MW) from EIA-930 (see below) |
@@ -97,8 +97,8 @@ is 3.18 (5.48 to 17.41 TWh, peak about 8.5 GW).
    reaches, without exceeding, the CAISO and WECC peak targets, where the
    regional net load is $\sum_j g_j(L_{tj}-D_{tj})$ with $g_j$ the county's
    membership. It searches the predeclared 88-point weight grid and applies
-   the selection rule. Results are cached (cache version 1, so results
-   computed with the scaled DG, version 0, are not reused) as `calibrate_L_2020.csv.gz`,
+   the selection rule. Results are cached (cache version 2, so results
+   computed with the scaled DG, versions 0 and 1, are not reused) as `calibrate_L_2020.csv.gz`,
    `calibrate_summary_2020.csv`, `calibrate_regions_2020.csv` and
    `calibrate_states_2020.csv`.
 4. **Comparison.** The notebook compares the CAISO-region net load of the

@@ -2,7 +2,13 @@
 
 Collects agricultural load data at state/county level. Data is based on [NREL US
 County-Level Industrial Energy Use](https://data.nrel.gov/submissions/97), which
-includes agricultural load data.
+includes agricultural load data for 2014.
+
+The source lists each county and NAICS 11 industry once per end use, plus
+subtotal rows (`Agriculture.SUBTOTALS`) that repeat the sum of the end-use
+rows. The subtotal rows are left out, so each end use is counted once. The
+same energy is also in the industry source under NAICS 11, which
+`loads.industry.Industry` leaves out (`Industry.EXCLUDE_NAICS`).
 
 Agricultural non-electric total load and electric net load are converted to average
 MW. All agricultural loads in each county are aggregated. 
@@ -24,15 +30,15 @@ which outputs the following
 
                      nonelec_total_MW  elec_net_MW  elec_baseload_MW  elec_total_MW  nonelec_baseload_MW
     county                                                                                              
-    Alameda                 10.100226     6.901008          6.901008       6.901008            10.100226
-    Alpine                   0.094917     0.062058          0.062058       0.062058             0.094917
-    Amador                  10.533700     7.517497          7.517497       7.517497            10.533700
+    Alameda                  5.050113     3.450504          3.450504       3.450504             5.050113
+    Alpine                   0.047458     0.031029          0.031029       0.031029             0.047458
+    Amador                   5.266850     3.758749          3.758749       3.758749             5.266850
     .
     .
     .
-    Ventura                 61.580047    54.378405         54.378405      54.378405            61.580047
-    Yolo                    40.123365    25.889051         25.889051      25.889051            40.123365
-    Yuba                    22.763883    15.086629         15.086629      15.086629            22.763883
+    Ventura                 30.790024    27.189203         27.189203      27.189203            30.790024
+    Yolo                    20.061682    12.944525         12.944525      12.944525            20.061682
+    Yuba                    11.381942     7.543315          7.543315       7.543315            11.381942
 
 For more examples, see `loads.industry.Industry`, which uses the same syntax.
 
@@ -70,6 +76,14 @@ class Agriculture(pd.DataFrame):
 
     SOURCE = "https://data.nlr.gov/system/files/97/agriculture_EndUse.gz"
     """Source of agriculture energy use data"""
+
+    SUBTOTALS = (
+        "Direct Uses-Total Process",
+        "Direct Uses-Total Nonprocess",
+        "Indirect Uses-Boiler Fuel",
+        )
+    """Source `Enduse` rows that are subtotals of the other end-use rows,
+    which are left out so that each end use is counted once"""
 
     COLUMNS = {
         "fips_matching":None,
@@ -132,6 +146,10 @@ class Agriculture(pd.DataFrame):
                 except Exception as err:
                     _logger.error(f"url={self.SOURCE}, {err=}")
                     raise
+
+            # leave out the end-use subtotal rows, which repeat the sum of
+            # the end-use rows (see issue #74)
+            data = data[~data["Enduse"].isin(self.SUBTOTALS)]
 
             # remove unwanted columns, aggregate, and convert from TBTU/y to MWh/h
             data = data\
