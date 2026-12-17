@@ -16,7 +16,7 @@ transportation ─────────────────────�
                       Σ sectors (2018)  +  NSRDB 2018 weather  →  Estimator TSGAM fit
                       NSRDB weather for the target period      →  Estimator predict
 EIA-861M small-scale solar × county share × weather shape  →  DG (DG.merge adds it)
-county panel + state energy + regional peaks + DG  →  Calibrate (optional, per UTC month)
+one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate (optional)
 ```
 
 1. **Building-stock end uses.** NLR (formerly NREL) ResStock and ComStock
@@ -48,7 +48,7 @@ county panel + state energy + regional peaks + DG  →  Calibrate (optional, per
    EIA-861M small-scale solar to the county by energy share and shapes it
    hourly; `DG.merge` adds it as `elec_dg_MW ≤ 0` and sets net load.
 8. **Calibration (a separate step).** Neither `Total` nor `Estimator` is adjusted to any
-   reported total. `loads.calibrate.Calibrate` shapes a panel of county (or
+   reported total. `loads.calibrate.CalibrateEnergyPeak` shapes a panel of county (or
    node) gross loads with a convex program (Meyers and Chassin's
    hierarchical net-load shaping): per unit and UTC month, a scale and an
    offset so that state net-load energy matches EIA-based targets (soft)
@@ -57,6 +57,19 @@ county panel + state energy + regional peaks + DG  →  Calibrate (optional, per
    (see `loads/_validate/README.md`): every state within 0.5% of its energy
    target; CAISO-region net load vs CAISO's reported load −3.7% energy,
    −0.7% peak, 11.2% MAPE.
+   `loads.calibrate.CalibratePeaks` is a simpler alternative for a single
+   load series or panel: per interval of observed peak/trough data, an
+   affine map that sends chosen percentiles of a basis load (the sum of
+   chosen columns) to the observed peak and trough, applied to the chosen
+   columns (no solver, no energy target).
+   `loads.calibrate.CalibrateEnergy` scales each unit's gross load
+   proportionally to period or monthly net-energy targets with DG fixed,
+   and `loads.calibrate.CalibrateHourly` splits each balancing authority's
+   hourly EIA-930 demand among its counties in proportion to their gross
+   load, matching every hour (net load may be negative where rooftop PV
+   exceeds the calibrated load). `loads.calibrate.Calibrate` applies the
+   method that the data in a `CalibrateConfig` supports to one `loads`
+   frame and rebuilds its total, sector and net columns.
 9. **Precomputed WECC estimate.** `loads/wecc/wecc_estimate.py` predicts
    every WECC county for 2018–2022 with `loads.estimator.Estimator` (using
    the harmonics chosen for the county's cluster medoid) and rescales each
@@ -80,7 +93,8 @@ county panel + state energy + regional peaks + DG  →  Calibrate (optional, per
 ## Not promised
 
 - Agreement with EIA or any reported total, for 2018 or any other year,
-  unless calibration is applied afterwards (`Calibrate`, or the
+  unless calibration is applied afterwards (`Calibrate` or a `Calibrate*`
+  class, or the
   precomputed `wecc_estimate`).
 - Industrial/agricultural shape.
 - Load growth: predicted years inherit the 2018 stock scaling. `Units` and
@@ -114,7 +128,7 @@ county panel + state energy + regional peaks + DG  →  Calibrate (optional, per
   it: `Estimator(county_st)` hold-out mode (folds with
   `EstimatorConfig(fold=True)`), then
   report RMSE/MAPE on the held-out rows.
-- **Calibrated is not validated per county.** `Calibrate` and
-  `wecc_estimate` match state and regional totals; individual counties
+- **Calibrated is not validated per county.** `CalibrateEnergyPeak`,
+  `CalibrateHourly` and `wecc_estimate` match state and regional totals; individual counties
   inherit the allocation's errors (e.g. how EIA state sales are split
   among counties).

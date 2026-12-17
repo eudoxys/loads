@@ -112,10 +112,19 @@ How the estimate is produced
     are predicted from that period's weather, so a hotter summer produces
     more cooling load.
 
-  - Calibration to published totals is a separate step.
-    `loads.calibrate.Calibrate` shapes a panel of county (or node) loads so
-    that it honors monthly state energy targets and regional peak ceilings,
-    and `loads/wecc/wecc_estimate.py` rescales each county's monthly energy
+  - Calibration to observed or published data is a separate step.
+    `loads.calibrate.Calibrate` calibrates a standard `loads` frame (e.g.,
+    a `Total` or `Estimator` result), and `CalibrateTotal` and
+    `CalibrateNet` a panel of county or node total or net loads, with the
+    calibration chosen by the data in a `loads.calibrate.CalibrateConfig`: `CalibrateEnergy` scales loads
+    proportionally to energy targets; `CalibrateEnergyPeak` shapes a panel
+    of county (or node) loads so that it honors monthly state energy targets
+    and regional peak ceilings; `CalibratePeaks` maps percentiles of a load
+    to observed interval peaks and troughs without a solver;
+    `CalibrateHourly` splits the hourly demand (e.g., EIA-930) of each
+    balancing authority among the counties it serves in proportion to their
+    estimated load; and `loads/wecc/wecc_estimate.py` rescales each
+    county's monthly energy
     to its gross load, i.e., the EIA 861M retail sales allocated to it plus
     its distributed generation.
 
@@ -265,7 +274,7 @@ flowchart TB
         FIT --> PREDICT --> EST
     end
 
-    CAL(["calibrate.py · Calibrate<br/>state energy & regional peaks"])
+    CAL(["calibrate.py · Calibrate, CalibrateTotal, CalibrateNet + CalibrateConfig<br/>CalibrateEnergy · energy<br/>CalibrateEnergyPeak · state energy & regional peaks<br/>CalibratePeaks · interval peaks & troughs<br/>CalibrateHourly · hourly BA demand (EIA-930)"])
     EST --> CAL
 
     RESID --> SUM
@@ -330,7 +339,8 @@ flowchart TB
 
   - `loads.agriculture`: 2014 agricultural load data (NAICS 11)
 
-  - `loads.calibrate`: net-load shaping to state energy and regional peak targets
+  - `loads.calibrate`: calibration of a `loads` frame to energy, energy and
+    peak, interval peak and trough, or hourly (e.g., EIA-930) demand data
 
   - `loads.cast`: weather-based back/forecast of a 2018 load to another year
 
@@ -459,7 +469,8 @@ Package information
 
 from loads.aggregate import Aggregator
 from loads.agriculture import Agriculture
-from loads.calibrate import Calibrate
+from loads.calibrate import Calibrate, CalibrateTotal, CalibrateNet, CalibrateConfig, CalibrationError
+from loads.calibrate import CalibrateEnergy, CalibrateEnergyPeak, CalibratePeaks, CalibrateHourly
 from loads.cli import main
 from loads.cluster import Cluster
 from loads.commercial import Commercial

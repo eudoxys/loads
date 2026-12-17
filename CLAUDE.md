@@ -37,6 +37,21 @@ model comes from `tsgam` (github.com/cvxgrp/tsgam).
 work in `__init__` and ends with `super().__init__(data)`. `Units` subclasses
 `float` with `__new__`. Keep this pattern when adding a source.
 
+**Calibration layout.** `loads.calibrate` holds `Calibrate` (calibrates one
+standard `loads` frame and returns the same columns), `CalibrateTotal` and
+`CalibrateNet` (panels of county or geohash total or net loads, DG taken
+from the config, DESIGN 12g) and `CalibrateConfig`
+(the data and options; the data given chooses the method, DESIGN decision
+12f). Each method is a class in its own private module, re-exported by
+`loads.calibrate` and `loads`: `CalibrateEnergy` (`_calibrate_energy.py`),
+`CalibrateEnergyPeak` (`_calibrate_energypeak.py`), `CalibratePeaks`
+(`_calibrate_peaks.py`), `CalibrateHourly` (`_calibrate_hourly.py`);
+`CalibrationError` is in `_calibrate_error.py`. A new method needs its own
+module, a row in `CalibrateConfig.method`, an entry in `_FIXED` (the
+arguments `Calibrate` sets), and branches in `Calibrate.__init__` and `_CalibratePanel.__init__`. pdoc
+documents the classes through `loads.calibrate`, so the methodology lives
+in its module docstring.
+
 **Cache-first loading.** Every expensive constructor follows this shape:
 
 ```python
@@ -84,7 +99,11 @@ weather, DG, net load or prediction; see `DESIGN.md` decision 20).
 `enduse` column. Invariants:
 - `elec_total_MW = baseload + cooling + heating`
 - `elec_net_MW = elec_total_MW + elec_dg_MW` and `elec_dg_MW <= 0`
-  (DG is a negative load)
+  (DG is a negative load). In code, always add or subtract DG through
+  `np.abs` (`elec_total_MW - np.abs(elec_dg_MW)`,
+  `elec_net_MW + np.abs(elec_dg_MW)`) so data that doesn't observe the sign
+  convention can't flip the result; validators that check the convention
+  compare against the signed identity.
 - weather columns: `temperature_degF`, `humidity_pc`, `global_Wpms`,
   `direct_Wpms`, `diffuse_Wpms`
 Raw stock columns use `{fuel}_{enduse}` (`elec_`, `gas_`, `oil_`, `lng_`
@@ -160,7 +179,7 @@ make docs                           # pdoc → ./docs (creates its own .venv)
 - `dgen.DG` allocates EIA-861M state small-scale PV to counties by
   `wecc/county_mwh.csv` load share and shapes it hourly (NSRDB GHI or dGen),
   returning `elec_dg_MW <= 0`; `DG.merge` adds it to a load frame.
-  `dgen.compile` writes nonnegative MW (as `Calibrate` expects), and the
+  `dgen.compile` writes nonnegative MW (as `CalibrateEnergyPeak` expects), and the
   checked-in `wecc/county_dg*.csv.gz` files are also nonnegative, opposite to
   the `elec_dg_MW` sign convention. The CLI's `-G` merges this DG into the
   `total` dataset. TSGAM training never uses it.
@@ -189,7 +208,7 @@ work offline.
   of the code in this repository. Read the module before documenting it;
   copy signatures from source.
 - `loads/_test/test_skill_loads_api.py` reproduces, offline, the behaviors
-  the skill documents (signatures, `Total` columns, `Calibrate` input rules,
+  the skill documents (signatures, `Total` columns, calibration input rules,
   DG sign conventions, ...). When a change to `loads` makes one fail,
   update `SKILL.md`, `reference/` (usually `api.md` and `footguns.md`) and
   `loads/skill/schema.py` in the same PR, then the test; don't just relax

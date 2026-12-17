@@ -20,6 +20,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+import numpy as np
 import pandas as pd
 
 from . import schema
@@ -286,7 +287,7 @@ def county_loads(
 
         eia = pd.DataFrame(DG(c.state, c.county, date_range=index, refresh=refresh))
         out["elec_dg_MW"] = eia["elec_dg_MW"].reindex(out.index).to_numpy()
-        out["elec_net_MW"] = out["elec_total_MW"] + out["elec_dg_MW"]
+        out["elec_net_MW"] = out["elec_total_MW"] - np.abs(out["elec_dg_MW"])
         notes.append("elec_dg_MW from loads.dgen.DG (EIA-861M small-scale solar, NSRDB shape)")
 
     weather = [c_ for c_ in schema.WEATHER_COLUMNS if c_ in out.columns]
