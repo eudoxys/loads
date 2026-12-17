@@ -5,7 +5,8 @@ The test assembles the county form of the shaping problem for August 2020:
   - gross load $X$: `Estimator` TSGAM estimates of `elec_total_MW` for
     every WECC county, driven by 2020 weather;
 
-  - fixed DG $D$: `loads/wecc/county_dg_scaled.csv.gz`;
+  - fixed DG $D$: `loads/wecc/county_dg.csv.gz`, the unscaled rooftop PV
+    (counties missing from it have no DG);
 
   - state energy targets: `data/energy_target.csv` (August 2020 row);
 
@@ -47,7 +48,7 @@ DATA = os.path.join(os.path.dirname(__file__),"data")
 MONTH = "2020-08"
 START = pd.Timestamp(f"{MONTH}-01 00:00:00+00:00")
 END = pd.Timestamp("2020-08-31 23:00:00+00:00")
-DG_FILE = os.path.join(os.path.dirname(loads.__file__),"wecc","county_dg_scaled.csv.gz")
+DG_FILE = os.path.join(os.path.dirname(loads.__file__),"wecc","county_dg.csv.gz")
 
 pytestmark = pytest.mark.network
 

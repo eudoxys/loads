@@ -271,8 +271,9 @@ attributes are lost after arithmetic.
 
 WECC 2018–2022 targets used by the package's own test and validation are in
 `loads/_test/data/` (`energy_target.csv`, `peak_target.csv`,
-`state_groups.csv` with fractional CAISO membership; see its README) and
-the EIA-scaled DG in `loads/wecc/county_dg_scaled.csv.gz`.
+`state_groups.csv` with fractional CAISO membership; see its README); the
+DG they use is the unscaled `loads/wecc/county_dg.csv.gz` (counties missing
+from it have no DG).
 
 `loads.skill.shape_to_targets` wraps it (DG sign conversion, input checks,
 provenance). For a proportional match to one county's energy use
