@@ -100,8 +100,8 @@ class CalibratePeaks(pd.DataFrame):
     Calibrate to a balancing authority (BA) load report, such as the hourly
     demand in EIA Form 930. A BA reports the load it serves, which is net of
     behind-the-meter DG, so the basis is `elec_net_MW`. When the DG is known
-    from another source (e.g., NSRDB irradiance via `Total(...,dg=True)` or
-    `loads.dgen.DG`), it is not calibrated, so `elec_dg_MW` is not in
+    from another source (e.g., EIA small-scale solar via `loads.dgen.DG` or
+    `DG.merge`), it is not calibrated, so `elec_dg_MW` is not in
     `columns`; the gross load and sectors are then rebuilt from the
     calibrated net load and the fixed DG:
 

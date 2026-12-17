@@ -10,11 +10,11 @@ other years from weather with a time-series model (TSGAM), calibrates
 county loads to state energy and regional peak targets, and aggregates
 counties onto network nodes such as the WECC 240-bus model.
 
-# Documentation
+## Documentation
 
 See https://www.eudoxys.com/loads
 
-# Installation
+## Installation
 
 Install using Eudoxys Package Manager:
 
@@ -25,15 +25,15 @@ Install using `pip`.
 
     pip install git+https://github.com/eudoxys/loads
 
-# Maintenance
+## Maintenance
 
-## Update docs
+### Update docs
 
 To update the documentation run the command
 
     make docs
 
-## Run tests
+### Run tests
 
 To run the tests run the commands
 
@@ -44,7 +44,7 @@ Most tests download data and require NSRDB credentials in
 `~/.nsrdb/credentials.json` (see https://www.eudoxys.com/weather). See
 [`loads/_test/README.md`](loads/_test/README.md) for details.
 
-## Cache Build
+### Cache Build
 
 To rebuild the cache for all WECC counties run the main script of the
 relevant modules, e.g.,
@@ -66,9 +66,9 @@ To restore the cache run the command
 
     cache restore -f filename.tar.gz
 
-# Examples
+## Examples
 
-## Command line
+### Command line
 
 Get the Alameda county California residential load data in CSV format
 
@@ -87,11 +87,11 @@ Outputs
     2018-12-31 22:00:00+00:00,37.711,1.033,-5.342,2.649,36.051,41.393,7.904,0.0,38.068,45.972
     2018-12-31 23:00:00+00:00,38.226,1.382,-3.725,1.664,37.548,41.272,8.399,0.0,30.819,39.218
 
-Without `-D`, the command prints the 2018 county load by sector (see
-`loads.total.Total`). Add `-G` to use the county's EIA-861M distributed
-generation (see `loads.dgen`) in place of the building stock PV.
+Without `-D`, the command prints the 2018 county load by sector and their
+sum (see `loads.total.Total`). Add `-G` to add the county's EIA-861M
+distributed generation and net load (see `loads.dgen`).
 
-## Python code
+### Python code
 
 Get the COMstock data frame for medium office buildings in Alameda County CA.
 
@@ -138,25 +138,41 @@ Outputs
 
     [8760 rows x 10 columns]
 
-## Load predictions
+### Sector totals
 
-Predict the total load of Alameda County CA for 2020 from 2020 weather.
+Get the 2018 load of Alameda County CA by sector and the sum of the sectors.
 
-    import pandas as pd
     from loads import Total
-    date_range = pd.date_range("2020-01-01 00:00:00+00:00","2020-12-31 23:00:00+00:00",freq="1h")
-    print(Total("CA","Alameda",date_range=date_range,samples=0))
+    print(Total("CA","Alameda"))
 
-Distributed generation (DG) is not included by default. To add the county's
-hourly 2020 DG, i.e., EIA-861M small-scale solar allocated to the county by
-load share and shaped by weather (see `loads.dgen`), and the resulting net
-load use
+which returns 8760 hourly rows with the columns `elec_residential_MW`,
+`elec_commercial_MW`, `elec_industrial_MW`, `elec_agricultural_MW`,
+`elec_transportation_MW` and `elec_total_MW`. `Total` only sums the sectors:
+it has no weather, distributed generation or net load columns and does not
+predict other years.
 
-    print(Total("CA","Alameda",date_range=date_range,samples=0,dg=True))
+### Load estimates
+
+Estimate the total load of Alameda County CA for 2020 from 2020 weather.
+
+    from loads import Estimator
+    print(Estimator("Alameda CA",[2020]))
+
+To get the 95th percentile of 100 autoregressive samples instead of the
+prediction use
+
+    from loads.estimator import EstimatorConfig
+    print(Estimator("Alameda CA",[2020],config=EstimatorConfig(ar=True,samples=100,percentile=95)))
+
+Distributed generation (DG) is not included. To add the county's hourly 2020
+DG, i.e., EIA-861M small-scale solar allocated to the county by load share
+and shaped by weather (see `loads.dgen`), and the resulting net load use
+
+    from loads import DG
+    print(DG.merge(Estimator("Alameda CA",[2020]),"CA","Alameda"))
 
 which adds the `elec_dg_MW` (never positive) and `elec_net_MW` columns. The
-same DG is available on its own with `loads.dgen.DG("CA","Alameda",date_range)`,
-and `loads.dgen.DG.merge` adds it to any hourly load data frame.
+same DG is available on its own with `loads.dgen.DG("CA","Alameda",date_range)`.
 
 To calibrate a load to observed or published data, give the data to a
 `CalibrateConfig`; the data chooses the calibration (`energy` →
@@ -166,7 +182,7 @@ the frame with the same columns, the net load matching the data and the DG
 unchanged:
 
     from loads.calibrate import Calibrate, CalibrateConfig
-    total = Total("CA","Alameda",date_range=date_range,samples=0,dg=True).dropna()  # lag-window edges are NaN
+    total = DG.merge(Estimator("Alameda CA",[2020]),"CA","Alameda").dropna()  # lag-window edges are NaN
     result = Calibrate(total,CalibrateConfig(energy=monthly_mwh))  # Series by month start
     result = Calibrate(total,CalibrateConfig(peaks=daily,peak=0.95,trough=0.05))  # columns max, min
     result = Calibrate(total,CalibrateConfig(demand=ba_demand))  # hourly MW, e.g., EIA-930
@@ -185,18 +201,18 @@ for `CalibrateEnergyPeak`) and can be changed after it is constructed. The
 classes can also be used directly on a panel of county or node loads (one
 column per unit), e.g., to split the EIA-930 demand of each balancing
 authority among the counties it serves with `CalibrateHourly`. See
-https://www.eudoxys.com/loads for the `Estimator`, `Calibrate`, `Cluster`,
-and `Aggregator` tools.
+https://www.eudoxys.com/loads for the `Calibrate`, `Cluster`, and
+`Aggregator` tools.
 
-# Agent skill
+## Agent skill
 
 [`loads/skill/`](loads/skill/) is an agent skill and helper package
 (`loads.skill`) for using `loads` inside larger workflows run by a language
 model agent such as Claude Code. [`SKILL.md`](loads/skill/SKILL.md) and
 [`reference/`](loads/skill/reference/) describe how the package works, which
-`Total` mode answers which question, the invariants to check, and the rough
-edges to avoid; the helpers resolve place names, call `Total` in an explicit
-mode, validate results, read the precomputed WECC estimates, calibrate,
+front end answers which question, the invariants to check, and the rough
+edges to avoid; the helpers resolve place names, call `Total` and
+`Estimator`, validate results, read the precomputed WECC estimates, calibrate,
 aggregate counties onto nodes, and export with provenance.
 
 To make the skill available to Claude Code, link the installed skill
@@ -218,7 +234,7 @@ The skill's tests (`loads/_test/test_skill_*.py`) check that what it says
 about `loads` is still true, so a change to `loads` that breaks one of them
 should update the skill documentation in the same pull request.
 
-# Caveat
+## Caveat
 
 - Although a data cache is used extensively to avoid multiple/slow queries, the
   processing of this large amount of data can be very time-consuming.
@@ -230,6 +246,6 @@ should update the skill documentation in the same pull request.
 - Weather data requires NSRDB credentials in `~/.nsrdb/credentials.json`
   (see https://www.eudoxys.com/weather).
 
-# Acknowledgments
+## Acknowledgments
 
-- This material is based on work supported by the U.S. Department of Energy’s Office of Electricity through a grant from the Grid Controls and Communications Division
+- This work was authored in part for the U.S. Department of Energy (DOE) by the National Laboratory of the Rockies under Contract No. DE-AC36-08GO28308 through a grant from the Grid Controls and Communications Devision and by Lawrence Livermore National Laboratory under Contract DE-AC52-07NA27344 through a grant from the Advanced Grid Modeling Program.

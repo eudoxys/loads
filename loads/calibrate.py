@@ -42,9 +42,10 @@ Examples
 Calibrate the 2020 net load of a county to its EIA monthly energy, keeping
 the rooftop PV (`elec_dg_MW`) fixed:
 
-    from loads.total import Total
+    from loads.estimator import Estimator
+    from loads.dgen import DG
     from loads.calibrate import Calibrate, CalibrateConfig
-    total = Total("CA","Alameda",dg=True)
+    total = DG.merge(Estimator("Alameda CA",[2020]),"CA","Alameda").dropna()
     config = CalibrateConfig(energy=monthly_mwh)  # Series indexed by month start
     result = Calibrate(total,config)
     result.method        # CalibrateEnergy
