@@ -20,7 +20,7 @@ to shed the subclass; `loads.skill` does this.
 
 - Name `timestamp`, tz-aware **UTC**, hourly, sorted, unique.
 - 8760 rows for a normal year, 8784 for a leap year.
-- ResStock/ComStock and `Total` are **2018** (`Total.TRAINING_YEAR`). Industry/agriculture inventories are 2019 but
+- ResStock/ComStock and `Total` are **2018** (`Total.TRAINING_YEAR`). Industry/agriculture inventories are 2014 (NAICS 11 is in agriculture only) but
   have no time shape.
 - `Estimator` estimates have NaN in the first 3 rows of the first
   estimated year (the weather lags of `loads.estimator.WEATHER_CONFIG`,

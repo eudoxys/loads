@@ -328,7 +328,7 @@ flowchart TB
 ```
   - `loads.aggregate`: load aggregation by geography
 
-  - `loads.agriculture`: 2019 agricultural load data
+  - `loads.agriculture`: 2014 agricultural load data (NAICS 11)
 
   - `loads.calibrate`: net-load shaping to state energy and regional peak targets
 
@@ -350,7 +350,7 @@ flowchart TB
 
   - `loads.floorarea`: 2019 commercial building floor area data
 
-  - `loads.industry`: 2019 industrial load data
+  - `loads.industry`: 2014 industrial load data (without NAICS 11)
 
   - `loads.residential`: 2018 residential building compiled load data
 
