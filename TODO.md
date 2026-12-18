@@ -48,6 +48,10 @@
 
 - [ ] Add Bennet's reconciliation methodology to package
 
+# Archive
+
+- [ ] Update the archive with the data from the latest release
+
 # Agent skill
 
 - [x] Agent skill and `loads.skill` helpers for using `loads` in larger
