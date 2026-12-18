@@ -111,7 +111,7 @@ the tracking issues above or open a new one.
 15. **Nothing in `Total` or `Estimator` is calibrated.** Neither the 2018
     sector loads nor estimates are adjusted to EIA sales; scaling only
     enters through Census housing units and OpenEI floor area. Only the DG
-    is EIA-based (`loads.dgen.DG`), so net load mixes uncalibrated load
+    is EIA-based (`dgen.DG`), so net load mixes uncalibrated load
     with EIA-matched DG. → calibrate explicitly
     (above), or for WECC 2018–2022 use `wecc_estimate`, whose monthly
     energy matches EIA-861M retail allocations plus rooftop PV; state which
@@ -134,18 +134,18 @@ the tracking issues above or open a new one.
 18. **Two location formats.** `Total`/sector classes: `state=, county=`.
     `Estimator`, `Cluster`, CSV maps: `"County ST"`.
 
-19. **Two EIA-based DGs that allocate differently.** `Total` and
-    `Estimator` have no DG. `loads.dgen.DG` (EIA-861M small-scale solar,
-    all sectors, allocated by county energy share) is what `DG.merge` and
-    `county_loads(dg=True)` add; it gives **zero with only a warning** for
-    counties outside the 13 WECC states **[tested]**, needs EIA access, and
-    NaN for months EIA has not published. `Residential` and `Commercial`
-    instead report the sector DG of the `dgen` package (the same EIA data,
-    allocated by roof area or housing units/floor area and shaped by
-    PVWatts; #76) unless `dgen=False`, which restores the ResStock/ComStock
-    PV. The two do not add up to each other, and neither covers
-    industrial PV in the sector frames. → use one DG per analysis and say
-    which.
+19. **One DG, by sector, and not in `Total` or estimates.** `Total` and
+    `Estimator` have no DG. All DG is `dgen.DG` from `eudoxys/dgen`
+    (`loads.DG` is the same class **[tested]**; DESIGN decision 10c):
+    `DG.merge` and `county_loads(dg=True)` add all sectors (`elec_dg_MW`),
+    while `Residential` and `Commercial` carry only their own sector unless
+    `dgen=False`, which restores the ResStock/ComStock PV. So the sum of the
+    sector frames' DG leaves out the industrial and `other` DG that
+    `DG.merge` includes. `dgen.DG` needs EIA access and the county's weather
+    (archive or NSRDB credentials), and months EIA has not published are
+    NaN. The legacy `loads.dgen.DG` (load-share allocation, zero outside
+    the 13 WECC states) is not used; don't mix it with `dgen.DG`. → say
+    which DG and which sectors.
 
 19b. **Load growth (#19) is not in estimates.** `Units` (1%/yr after
     2024; before 2020 only with `backcast=True`) and `Floorarea`
@@ -185,16 +185,16 @@ the tracking issues above or open a new one.
 
 26. **Python 3.12 only** (`requires-python == 3.12.*`).
 
-27. **`loads.dgen.SolarModel` prints** (`print(len(weather.index))`) to
-    stdout, which corrupts stdout-JSON pipelines. → redirect stdout around
-    that call, or avoid it (the default `DG` path does not use it).
+27. **Legacy `loads.dgen.SolarModel` prints** (`print(len(weather.index))`) to
+    stdout, which corrupts stdout-JSON pipelines. `loads` no longer uses
+    `loads.dgen` (decision 10c). → avoid it.
 
 ## Precomputed WECC files
 
 28. **What a pip install leaves out.** The files the code reads are
     package data: `wecc/county_mwh.csv`, `county_dg.csv.gz`,
     `county_dg_scaled.csv.gz`, `wecc_estimate.csv.gz` and
-    `node_estimate.csv.gz`, so `DG`, `DG.merge` and every `ls.wecc_*`
+    `node_estimate.csv.gz`, so the legacy `loads.dgen.DG` and every `ls.wecc_*`
     reader work from any install (about 126 MB). Repository-only: the build
     inputs and by-products in `loads/wecc/` (`dgen.csv.gz`,
     `county_dg.csv`, `county_cf.csv`, `node_estimate_cf.csv`,

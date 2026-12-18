@@ -42,7 +42,7 @@ Update this file in the same PR that adds, moves, or deletes a file.
 | `loads/industry.py` | `Industry`: NREL county industrial energy, flat shape, without NAICS 11 | 2014 data; NAICS 11 is in `Agriculture` (tested by `_test/test_sector_overlap.py`) |
 | `loads/agriculture.py` | `Agriculture`: NREL county agricultural energy (NAICS 11), flat shape | 2014 data; end-use rows only, subtotal rows left out |
 | `loads/transportation.py` | `Transportation`: stub | raises `NotImplementedError`; `Total` uses 0 |
-| `loads/dgen.py` | `DG` hourly county DG from EIA-861M small-scale PV, `DG.merge`, `SmallScaleSolar`; `compile()` writes a wide county file | downloads EIA via `eia.Form861m`; reads `wecc/county_mwh.csv` and, for `profile="dgen"`, `wecc/county_dg.csv.gz`; used by `DG.merge` and CLI `-G` |
+| `loads/dgen.py` | legacy `DG` hourly county DG from EIA-861M small-scale PV by load share, `DG.merge`, `SmallScaleSolar`, `compile()`; docstring says how to replace its results with `eudoxys/dgen` | not used by `loads` (DESIGN decision 10c; `loads.DG`, CLI `-G` and the skill use `eudoxys/dgen`); reads `wecc/county_mwh.csv` and, for `profile="dgen"`, `wecc/county_dg.csv.gz`; pinned by the legacy tests in `_test/test_skill_loads_api.py` |
 | `loads/_sector_dg.py` | `replace_dg()` (private): `Residential`/`Commercial` `elec_dg_MW` from the `eudoxys/dgen` sector DG (#76) | imports the `dgen` package, not `loads.dgen`; tested by `_test/test_sector_dg.py` |
 | `loads/_solar_estimator.py` | `SolarEstimator` (private) | not used by `DG` default path |
 | `loads/total.py` | `Total`: 2018 sector loads and their sum, nothing more | cache `T_{fuel}_1h_sectors.csv.gz` v3 |

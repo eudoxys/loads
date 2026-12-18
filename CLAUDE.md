@@ -177,22 +177,22 @@ make docs                           # pdoc → ./docs (creates its own .venv)
   datasets.
 - `Total` has no year argument (it only sums the 2018 sectors); the CLI's
   `-Y` only reaches `Weather`.
-- `dgen.DG` allocates EIA-861M state small-scale PV to counties by
-  `wecc/county_mwh.csv` load share and shapes it hourly (NSRDB GHI or dGen),
-  returning `elec_dg_MW <= 0`; `DG.merge` adds it to a load frame.
-  `dgen.compile` writes nonnegative MW (as `CalibrateEnergyPeak` expects), and the
-  checked-in `wecc/county_dg*.csv.gz` files are also nonnegative, opposite to
-  the `elec_dg_MW` sign convention. The CLI's `-G` merges this DG into the
-  `total` dataset. TSGAM training never uses it.
-- Two DGs: `Residential` and `Commercial` report the `eudoxys/dgen` sector
-  DG in `elec_dg_MW` (`dgen=True` default, through `loads/_sector_dg.py`;
-  needs EIA and the county's 2018 weather), while `loads.dgen.DG`
-  allocates the all-sector EIA total by load share; they don't agree
-  county by county (DESIGN open question 9). The `import dgen` in
-  `_sector_dg.py` is the package; when `loads/` itself is on `sys.path`
-  (e.g. `cd loads && pylint *.py`), `loads/dgen.py` shadows it. Tests of
-  `Residential`/`Commercial` that read synthetic cache files must set
-  `DGEN=False` or stub `dgen.DG` (see `_test/test_sector_dg.py`).
+- All DG comes from `eudoxys/dgen` (DESIGN decisions 10b, 10c): `loads.DG`
+  is `dgen.DG`, the CLI's `-G` and `loads.skill`'s `county_loads(dg=True)`
+  merge its all-sector `elec_dg_MW`, and `Residential`/`Commercial` report
+  their own sector (`dgen=True` default, through `loads/_sector_dg.py`;
+  needs EIA and the county's 2018 weather). `dgen.DG` returns
+  `elec_dg_*_MW <= 0`; `dgen.dg.compile` too, while the checked-in
+  `wecc/county_dg*.csv.gz` files are nonnegative (as `CalibrateEnergyPeak`
+  expects). TSGAM training never uses DG.
+- `loads/dgen.py` is the legacy DG (EIA-861M allocated by
+  `wecc/county_mwh.csv` load share). It is kept in place but not used: don't
+  import it in package code; its module docstring says how to replace its
+  results with `eudoxys/dgen` by hand. Inside `loads`, `import dgen` is the
+  package and `loads.dgen` is this module; when `loads/` itself is on
+  `sys.path` (e.g. `cd loads && pylint *.py`), `loads/dgen.py` shadows the
+  package. Tests of `Residential`/`Commercial` that read synthetic cache
+  files must set `DGEN=False` or stub `dgen.DG` (see `_test/test_sector_dg.py`).
 - `Energy` requires a list/tuple `year` (the cache name uses `min(year)`),
   its cache ignores `counties`, and a failing county appends the previous
   county's result.

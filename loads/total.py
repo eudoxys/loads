@@ -5,8 +5,8 @@ agricultural and transportation loads of a county for the 2018 reference
 year. It does nothing else: it adds no weather, distributed generation or net
 load columns, and it does not predict or sample other periods. Use
 `loads.estimator.Estimator` to estimate loads for other years, and
-`loads.dgen.DG` to get distributed generation (see `loads.dgen.DG.merge` to
-add it to a load frame).
+`loads.DG` (`dgen.DG` from https://github.com/eudoxys/dgen) to get
+distributed generation (see `loads.DG.merge` to add it to a load frame).
 
 Data Flow
 ---------

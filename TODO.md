@@ -9,7 +9,9 @@
 - [x] Change training from {RES,COM}stock weather to NSRDB weather
 
 - [ ] Read solar and wind DG (rooftop solar is EIA-861M small-scale PV
-  allocated to counties and shaped hourly in `loads.dgen`; wind is not done)
+  allocated to counties by sector and shaped hourly by `eudoxys/dgen`, used
+  through `loads.DG` and in `Residential`/`Commercial`; `loads.dgen` is legacy
+  and unused; wind is not done)
 
 - [x] Calculate net loads
 

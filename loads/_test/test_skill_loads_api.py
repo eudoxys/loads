@@ -504,11 +504,30 @@ def _stub_dg(monkeypatch, tmp_path, state="CA", tot_mwh=1000.0):
     return dgen
 
 
-def test_dg_signature():
+def test_dg_is_eudoxys_dgen():
+    # DESIGN decision 10c: loads.DG, the CLI -G and county_loads(dg=True) use
+    # eudoxys/dgen; loads.dgen is kept but not used
+    import dgen
+    import loads.cli as cli
+    import loads.dgen as legacy
+    assert loads.DG is dgen.DG and cli.DG is dgen.DG and loads.DG is not legacy.DG
     p = params(loads.DG.__init__)
+    assert list(p)[1:4] == ["state", "county", "year"]
+    assert p["year"].default == 2018
+    assert list(loads.DG.COLUMNS) == ["elec_dg_residential_MW", "elec_dg_commercial_MW",
+                                      "elec_dg_industrial_MW", "elec_dg_other_MW", "elec_dg_MW"]
+    assert list(params(loads.DG.merge))[:4] == ["data", "state", "county", "sector"]
+    assert "not used by `loads`" in legacy.__doc__
+
+
+# --- legacy loads.dgen (kept in place, not used by loads; decision 10c) ---------
+
+def test_legacy_dg_signature():
+    import loads.dgen as legacy
+    p = params(legacy.DG.__init__)
     assert list(p)[1:4] == ["state", "county", "date_range"]
     assert p["profile"].default == "weather" and p["source"].default is None
-    assert loads.DG.PROFILES == ["weather", "dgen"]
+    assert legacy.DG.PROFILES == ["weather", "dgen"]
 
 
 def test_dg_data_is_package_data():

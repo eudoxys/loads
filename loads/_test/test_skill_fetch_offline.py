@@ -133,13 +133,16 @@ def test_batch_collects_errors():
 
 
 def test_county_loads_eia_dg(monkeypatch):
-    import loads.dgen
+    import dgen
 
     class FakeDG(pd.DataFrame):
-        def __init__(self, state, county, date_range=None, refresh=False, **_):
-            super().__init__({"elec_dg_MW": -5.0}, index=date_range)
+        def __init__(self, state, county, year=2018, refresh=False, **_):
+            index = pd.DatetimeIndex([], tz="UTC")
+            for y in year:
+                index = index.append(pd.date_range(f"{y}-01-01", f"{y}-12-31 23:00", freq="1h", tz="UTC"))
+            super().__init__({"elec_dg_MW": -5.0}, index=index)
 
-    monkeypatch.setattr(loads.dgen, "DG", FakeDG)
+    monkeypatch.setattr(dgen, "DG", FakeDG)
     df = fetch.county_loads("Alameda CA", [2018, 2020], dg=True)
     assert (df["elec_dg_MW"] == -5.0).all()  # EIA DG in every hour, 2018 included
     assert np.allclose(df["elec_net_MW"], df["elec_total_MW"] - 5.0)

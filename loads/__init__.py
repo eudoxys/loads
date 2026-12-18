@@ -75,9 +75,9 @@ They are expected to satisfy the following:
 
   2. **Consistent totals.** `elec_total_MW` is the sum of the sector columns.
      `Total` has no weather, distributed generation or net load columns; add
-     distributed generation with `loads.dgen.DG.merge`, which sets
-     `elec_dg_MW` (never positive) and `elec_net_MW = elec_total_MW +
-     elec_dg_MW`.
+     distributed generation with `loads.DG.merge` (`dgen.DG.merge` from
+     https://github.com/eudoxys/dgen), which sets `elec_dg_MW` (never
+     positive) and `elec_net_MW = elec_total_MW + elec_dg_MW`.
 
   3. **Estimates for other periods.** `Estimator("County ST",years)` holds
      the weather variables used as inputs and a TSGAM estimate of one load
@@ -303,17 +303,17 @@ flowchart TB
     SUM -. "same 2018 sector sum" .-> FIT
     WX --> FIT
 
-    DGFILE["wecc/county_mwh.csv<br/>county load shares"]
-    DG["dgen.py · DG<br/>county hourly solar"]
+    DG["eudoxys/dgen · DG<br/>county hourly solar by sector"]
 
     EIA -- "861M small-scale PV" --> DG
-    DGFILE --> DG
+    DG -- "residential, commercial" --> RESID
+    DG -- "residential, commercial" --> COMM
     EIA -- "state sales" --> CAL
     DG --> CAL
     DG -. "DG.merge" .-> EST
 
     %% ---------- offline build of county DG ----------
-    subgraph BUILD["Offline build · dgen.compile()"]
+    subgraph BUILD["Offline build (legacy loads.dgen.compile(), not used)"]
         direction TB
         ENERGY["energy.py · Energy<br/>monthly MWh"]
         DGEN_RAW["wecc/county_dg.csv.gz<br/>NLR dGen hourly shapes<br/>(profile=dgen)"]
@@ -348,7 +348,7 @@ flowchart TB
     classDef output fill:#e8f5e9,stroke:#2e7d32,color:#1b4d20
     classDef note fill:#fffde7,stroke:#c9b458,color:#4a4000
     class FIPS,GEOJSON,EIA,OEDI_RES,CENSUS,OEDI_COM,OPENEI,NLR97,WX,WECCGIS,NODES external
-    class DGEN_RAW,DGFILE,DGOUT,MWH_CF,CLUSTERS bundled
+    class DGEN_RAW,DGOUT,MWH_CF,CLUSTERS bundled
     class SUM,EST,CAL,CLI,AGG,EVAL output
     class NOTE note
     style EXT fill:#fff8f2,stroke:#d9480f,stroke-width:2px
@@ -370,7 +370,9 @@ flowchart TB
 
   - `loads.comstock`: 2018 commercial building end-use load data
 
-  - `loads.dgen`: county distributed generation data
+  - `loads.dgen`: legacy county distributed generation; not used by
+    `loads` (DESIGN decision 10c). `loads.DG` is `dgen.DG` from
+    https://github.com/eudoxys/dgen
 
   - `loads.energy`: County and state-level periodic energy consumption
 
@@ -481,6 +483,7 @@ Package information
     - [cache](https://github.com/eudoxys/cache/)
     - [eia](https://github.com/eudoxys/eia/)
     - [fips](https://github.com/eudoxys/fips/)
+    - [dgen](https://github.com/eudoxys/dgen/)
     - [geohash](https://github.com/eudoxys/geohash/)
     - [weather](https://github.com/eudoxys/weather/)
 """
@@ -494,7 +497,7 @@ from loads.cluster import Cluster
 from loads.commercial import Commercial
 from loads.comstock import COMstock
 from loads.estimator import Estimator
-from loads.dgen import DG
+from dgen import DG # eudoxys/dgen, not loads.dgen (DESIGN decision 10c)
 from loads.energy import Energy
 from loads.floorarea import Floorarea
 from loads.industry import Industry

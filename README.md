@@ -89,7 +89,8 @@ Outputs
 
 Without `-D`, the command prints the 2018 county load by sector and their
 sum (see `loads.total.Total`). Add `-G` to add the county's EIA-861M
-distributed generation and net load (see `loads.dgen`).
+distributed generation (all sectors) and net load (see
+https://www.eudoxys.com/dgen).
 
 ### Python code
 
@@ -167,14 +168,17 @@ prediction use
     print(Estimator("Alameda CA",[2020],config=EstimatorConfig(ar=True,samples=100,percentile=95)))
 
 Distributed generation (DG) is not included. To add the county's hourly 2020
-DG, i.e., EIA-861M small-scale solar allocated to the county by load share
-and shaped by weather (see `loads.dgen`), and the resulting net load use
+DG, i.e., EIA-861M small-scale solar allocated to the county and shaped by
+a PVWatts simulation of its weather (`loads.DG` is `dgen.DG` from
+https://github.com/eudoxys/dgen), and the resulting net load use
 
     from loads import DG
     print(DG.merge(Estimator("Alameda CA",[2020]),"CA","Alameda"))
 
 which adds the `elec_dg_MW` (never positive) and `elec_net_MW` columns. The
-same DG is available on its own with `loads.dgen.DG("CA","Alameda",date_range)`.
+same DG, by sector, is available on its own with `DG("CA","Alameda",2020)`.
+The `loads.dgen` module is a legacy DG that `loads` no longer uses; its
+documentation says how to replace its results with `dgen`.
 
 To calibrate a load to observed or published data, give the data to a
 `CalibrateConfig`; the data chooses the calibration (`energy` →

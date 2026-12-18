@@ -180,7 +180,7 @@ def series(
         raise ValueError(
             f"{column!r} cannot be estimated; use one of {sorted(schema.PREDICTABLE_TARGETS)}. "
             "Industrial and agricultural loads are flat: take them from training(). "
-            "DG is not estimated: use loads.dgen.DG (county_loads(dg=True))."
+            "DG is not estimated: use dgen.DG (county_loads(dg=True))."
         )
     sectors, enduse = schema.PREDICTABLE_TARGETS[column]
     weather = list(X) if X is not None else list(schema.ESTIMATOR_WEATHER)
@@ -233,14 +233,14 @@ def county_loads(
     when `sectors` else `"direct"`. The two differ by a few percent; never
     mix them in one study.
 
-    `dg=True` adds `elec_dg_MW` from `loads.dgen.DG` (what `DG.merge` adds):
-    EIA-861M state small-scale solar allocated to the county by its share of
-    state energy use and shaped by NSRDB irradiance, so monthly DG energy
-    matches EIA. It needs EIA access and covers only counties in
-    `loads/wecc/county_mwh.csv` (the 13 WECC states); other counties get zero
-    DG with a warning, and months EIA has not published are NaN. It also
-    adds `elec_net_MW = elec_total_MW + elec_dg_MW`. `Total` and `Estimator`
-    have no DG of their own.
+    `dg=True` adds `elec_dg_MW` from `dgen.DG` (eudoxys/dgen, what
+    `loads.DG.merge` adds; all sectors): EIA-861M state small-scale solar
+    allocated to the county by roof area (or housing units and floor area)
+    and shaped by PVWatts with the county's NSRDB weather, so monthly DG
+    energy matches EIA. It needs EIA access and the county's weather
+    (archive or NSRDB credentials), and months EIA has not published are
+    NaN. It also adds `elec_net_MW = elec_total_MW + elec_dg_MW`. `Total`
+    and `Estimator` have no DG of their own.
 
     Hours in the training year (2018) are taken from `training()` when
     `use_training_actuals` (as `Estimator`'s `keep_actuals` does).
@@ -283,12 +283,12 @@ def county_loads(
             notes.append(f"{int(hit.sum())} hours replaced by 2018 training data")
 
     if dg:
-        from loads.dgen import DG
+        import dgen  # eudoxys/dgen, not loads.dgen (DESIGN decision 10c)
 
-        eia = pd.DataFrame(DG(c.state, c.county, date_range=index, refresh=refresh))
-        out["elec_dg_MW"] = eia["elec_dg_MW"].reindex(out.index).to_numpy()
+        eia = pd.DataFrame(dgen.DG(c.state, c.county, sorted(set(index.year)), refresh=refresh))
+        out["elec_dg_MW"] = -np.abs(eia["elec_dg_MW"].reindex(out.index).to_numpy())
         out["elec_net_MW"] = out["elec_total_MW"] - np.abs(out["elec_dg_MW"])
-        notes.append("elec_dg_MW from loads.dgen.DG (EIA-861M small-scale solar, NSRDB shape)")
+        notes.append("elec_dg_MW from dgen.DG (EIA-861M small-scale solar, all sectors, PVWatts shape)")
 
     weather = [c_ for c_ in schema.WEATHER_COLUMNS if c_ in out.columns]
     loads_cols = [c_ for c_ in out.columns if c_ not in weather]
