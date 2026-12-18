@@ -1,4 +1,11 @@
-"""Industrial load data
+"""Industrial load data (deprecated)
+
+**Deprecated:** use `loads.industrial.Industrial`, which takes its electric load from
+the `industry` package (https://www.eudoxys.com/industry), scaled to EIA-861
+industrial sales and shaped by NAICS code (DESIGN decision 4b, issue #82).
+This module is kept in place as a legacy module: constructing
+`Industry` issues a `DeprecationWarning`, and `loads.industrial.Industrial` still reads its
+non-electric energy (DESIGN decision 4c).
 
 Collects industrial load data at state/county level. Data is based on [NREL US
 County-Level Industrial Energy Use](https://data.nrel.gov/submissions/97),
@@ -143,6 +150,7 @@ Caveats
 
 import os
 import logging
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -156,7 +164,7 @@ CACHE = None
 """Global cache of industrial load data"""
 
 class Industry(pd.DataFrame):
-    """Industrial loads data"""
+    """Deprecated: use `loads.industrial.Industrial`. Industrial loads data"""
 
     # pylint: disable=invalid-name
     CACHEDIR = None
@@ -236,6 +244,9 @@ class Industry(pd.DataFrame):
           - The `loadshape` argument is ignored unless both `state` and
             `county` are specified.
         """
+
+        warnings.warn("loads.industry.Industry is deprecated; use loads.industrial.Industrial",
+            DeprecationWarning,stacklevel=2)
 
         # set cache location
         if self.CACHEDIR :

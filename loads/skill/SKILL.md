@@ -126,7 +126,7 @@ Facts that follow from the source:
   `loads print -Y 2020` silently prints 2018.
 - `Estimator(county_st, years, *, config=None)` returns the
   `EstimatorConfig.weather` columns and the one `EstimatorConfig.enduse`
-  column (default `elec_total_MW` over all four sectors). With
+  column (default `elec_total_MW` over all five `Total` sectors). With
   `keep_actuals` (default) 2018 hours hold the 2018 sector loads. For total
   + sectors in a year other than 2018, call once per column;
   `county_loads` does that and assembles them.
@@ -135,12 +135,18 @@ Facts that follow from the source:
   county and shaped by PVWatts with the county's weather. `DG.merge(frame,
   state, county)` adds `elec_dg_MW` (all sectors) and sets `elec_net_MW`
   where `elec_total_MW` is present; `county_loads(dg=True)` does the same.
-  `Residential` and `Commercial` carry their own sector's `dgen` DG.
+  `Residential` and `Commercial` carry their own sector's `dgen` DG, and
+  `Industrial` and `Agricultural` split the industrial `dgen` DG by
+  energy; the `other` DG is in no sector frame.
   `loads.dgen` is a legacy module that `loads` no longer uses.
 - Estimable columns (`schema.PREDICTABLE_TARGETS`): `elec_total_MW`,
   `elec_residential_MW`, `elec_commercial_MW` and their `nonelec_`
-  analogues. Industrial and agricultural are flat at the 2018 level (no
-  shape, no weather response); transportation is zero.
+  analogues. Industrial and agricultural (`Industrial`, `Agricultural`,
+  from the `industry` package, scaled to EIA-861 industrial sales) follow
+  NAICS operating schedules but not weather; `county_loads(sectors=True)`
+  copies their 2018 mean. Transportation is the `public_services` electric
+  transit, and commercial includes the other `public_services` loads, in
+  `Total` and in `Estimator` (`elec_total_MW`/`elec_net_MW` only).
 - The first 3 hours of the first estimated year are NaN (weather lags).
   `edges="fill"` (default) copies the first valid hour, `"pad"` also
   estimates the previous year and trims it, `"nan"` keeps them.
@@ -259,9 +265,10 @@ These fail silently or late. The full list with source references is in
 - **No growth in predictions.** `Units`/`Floorarea` can extrapolate growth,
   but `Estimator` estimates keep 2020 housing units and 2019 floor area for
   every year. Apply growth separately and state the rate.
-- **Scope.** Large loads (data centers) and EV/transportation load are not
-  modeled; industrial and agricultural load are flat annual averages. Say so
-  when results feed decisions.
+- **Scope.** Large loads (data centers) and EV/transportation load other
+  than transit are not modeled; industrial and agricultural shapes are
+  assumed operating schedules (agriculture flat) and their county mix is
+  the 2014 inventory's. Say so when results feed decisions.
 
 ## Reference
 

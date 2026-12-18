@@ -6,11 +6,11 @@ first-call downloads (cached afterwards). "Returns" is what the constructed
 frame contains. Read [footguns.md](footguns.md) for the traps each entry
 mentions.
 
-Public exports (`from loads import ...`): `Aggregator`, `Agriculture`,
+Public exports (`from loads import ...`): `Aggregator`, `Agricultural`, `Agriculture` (deprecated),
 `Calibrate`, `CalibrateTotal`, `CalibrateNet`, `CalibrateConfig`,
 `CalibrationError`, `CalibrateEnergy`,
 `CalibrateEnergyPeak`, `CalibratePeaks`, `CalibrateHourly`, `COMstock`, `Cluster`, `Commercial`, `DG`, `Energy`,
-`Estimator`, `Floorarea`, `Industry`, `Normalize`, `RESstock`,
+`Estimator`, `Floorarea`, `Industrial`, `Industry` (deprecated), `Normalize`, `RESstock`,
 `Residential`, `Total`, `Transportation`, `Units`, `main` (CLI). `aggregate()` lives in
 `loads.aggregate` (`loads.aggregate` is the module, not the function);
 the calibration classes and `CalibrationError` also in `loads.calibrate`
@@ -31,26 +31,40 @@ distributed generation.
 
 - Columns, in order: `{fuel}_residential_MW`, `{fuel}_commercial_MW`,
   `{fuel}_industrial_MW`, `{fuel}_agricultural_MW`,
-  `{fuel}_transportation_MW` (always 0) and `{fuel}_total_MW`, their sum
+  `{fuel}_transportation_MW` and `{fuel}_total_MW`, their sum
   **[tested]**. `fuel` is `"elec"` (default) or `"nonelec"`; anything else
   raises `ValueError`.
 - 8760 hourly rows of 2018, index UTC `timestamp`. There is no `year`
   argument.
-- Industrial and agricultural are flat unless `Total.INDUSTRY_LOADSHAPE` /
-  `AGRICULTURE_LOADSHAPE` is set; the electric ones use the inventories'
-  `elec_net_MW` (which equals their total: they have no DG).
+- Industrial and agricultural are `Industrial(state, county, year=2018,
+  dgen=False)` and `Agricultural(...)` `{fuel}_total_MW` (see
+  [Industrial / Agricultural](#industrial--agricultural)) **[tested]**.
+  Setting the deprecated `Total.INDUSTRY_LOADSHAPE` /
+  `AGRICULTURE_LOADSHAPE` uses the deprecated flat `Industry` /
+  `Agriculture` with that shape instead and warns (`DeprecationWarning`)
+  **[tested]**; the cache does not record which, so `refresh=True` after
+  changing them.
+- `elec_commercial_MW` includes, and `elec_transportation_MW` is, the
+  county's `public_services` load (`PublicServices(state, county, 2018,
+  collect=PublicServices.SECTORS)`: transit → transportation, street
+  lighting, traffic signals, water, wastewater, conveyance pumping and public
+  buildings → commercial; `DESIGN.md` decision 3c) **[tested]**. Zero outside
+  CONUS and DC **[tested]**. The `nonelec_` columns don't change
+  (`nonelec_transportation_MW` is 0).
 - Not calibrated to EIA or any reported total.
-- Cached as `loads/3/{state}/{county}/T_{fuel}_1h_sectors.csv.gz`; built
-  from the cached `Residential`, `Commercial`, `Industry` and `Agriculture`
-  frames, so a county whose sector files are in the `cache` archive needs
-  no other download.
+- Cached as `loads/7/{state}/{county}/T_{fuel}_1h_sectors.csv.gz`; built
+  from the cached `Residential`, `Commercial`, `Industrial` and
+  `Agricultural` frames and `public_services` (package data).
 
 Fetches: ResStock/ComStock (OEDI S3), Census housing units, OpenEI floor
-area, NLR #97 industry/agriculture. No weather, so no NSRDB credentials.
+area, the `industry` sources (NLR #97 inventory, EIA-861 industrial sales,
+Census QPC) and the NLR #97 non-electric energy of the deprecated modules.
+No weather, so no NSRDB credentials.
 
 Class attributes worth knowing: `TRAINING_YEAR = 2018`, `SECTORS`,
 `FUELS`, `COLUMNS` (electric column descriptions), `CACHEDIR`,
-`INDUSTRY_LOADSHAPE`/`AGRICULTURE_LOADSHAPE` (None = flat).
+`INDUSTRY_LOADSHAPE`/`AGRICULTURE_LOADSHAPE` (deprecated; None uses
+`Industrial`/`Agricultural`).
 `Total.makeargs(**kw)` keeps only kwargs annotated in `__init__` (CLI
 plumbing; drops `year` and `dg`).
 
@@ -97,14 +111,63 @@ Raw end-use data per building type: W per housing unit (`units` column) or
 W/sf (`floor_area` column). Use for end-use studies (e.g. electrifying
 heating: compare `gas_heating` and `elec_heating`).
 
-## Industry / Agriculture
+## Industrial / Agricultural
+
+```python
+Industrial(state: str, county: str, *, year: int = None, dgen: bool = None, refresh: bool = False)
+Agricultural(state: str, county: str, *, year: int = None, dgen: bool = None, refresh: bool = False)
+```
+
+Hourly county load of `year` (default `YEAR = 2018`; 8784 rows in leap
+years) from the `industry` package (`DESIGN.md` decision 4b): the NLR #97
+county electricity by NAICS code scaled so each state's total equals that
+year's EIA-861 industrial retail sales less the industrial-billed water
+(`industry.Inventory`), times the
+NAICS shape (`industry.LoadShape`: Census QPC operating schedule for
+manufacturing, flat otherwise) rotated onto UTC hours. NAICS 11 is
+`Agricultural`, every other code `Industrial` **[tested]**.
+
+- Columns are those of `Commercial`; electric load is all in
+  `elec_baseload_MW`; cooling and heating are 0 **[tested]**.
+- `nonelec_*` is the 2014 NLR non-electric average load of the deprecated
+  `Industry`/`Agriculture`, shaped like the electric load (decision 4c)
+  **[tested]**.
+- Unless `dgen=False` (default `DGEN = True`), `elec_dg_MW` is
+  `share(state, county, year)` × `dgen.DG(state, county, year)
+  ["elec_dg_industrial_MW"]` (≤ 0), the share being the sector's part of the
+  county's industrial + agricultural electricity (issue #82, decision 10d),
+  and `elec_net_MW = elec_total_MW − |elec_dg_MW|`; net load is **not
+  clipped** and can be negative around midday **[tested]**. The `dgen`
+  `other` DG is in no sector frame **[tested]**.
+- A county with no inventory energy has zero load **[tested]**.
+- `Industrial.table(state=None, year=None, refresh=False)` (and
+  `Agricultural.table`): average MW of every county with load, no DG,
+  columns `elec_baseload_MW`, `elec_total_MW`, `nonelec_baseload_MW`,
+  `nonelec_total_MW`, indexed by `county` (by `state, county` without
+  `state`) **[tested]**. The CLI prints it for `-D industrial` or
+  `-D agricultural` without `-C` **[tested]**.
+- Cached without DG as `loads/2/{state}/{county}/{I|A}_{year}.csv.gz`.
+- The EIA industrial sales are first reduced by `Industrial.WATER_SHARE`
+  (default `None` = 0.5, an assumption) × the state's `public_services`
+  water supply + wastewater energy, so the water that utilities bill as
+  industrial isn't counted again in `Total` (decision 4d) **[tested]**. A
+  float or `{state: share}` dict overrides it (and the result is not
+  cached). `public_services` is not changed.
+
+Fetches: `data.nlr.gov` (#97 inventory), EIA-861 annual sales, Census QPC
+(manufacturing only), the deprecated modules' #97 files; with `dgen`, EIA
+and the county's weather.
+
+## Industry / Agriculture (deprecated)
 
 ```python
 Industry(state=None, county=None, loadshape=None, refresh=False)
 Agriculture(state=None, county=None, loadshape=None, refresh=False)
 ```
 
-Annual county energy from NLR submission #97 converted to average MW.
+Deprecated (`DeprecationWarning` on construction **[tested]**); use
+`Industrial`/`Agricultural`. Annual county energy from NLR submission #97
+converted to average MW.
 
 - No arguments → all counties (MultiIndex `state, county`); state only →
   that state's counties; state + county without `loadshape` → a one-column
@@ -149,10 +212,11 @@ Apply growth yourself (e.g. scale a predicted residential series by
 Estimator(county_st: str, years: list[int] = None, *, config: EstimatorConfig = None)
 EstimatorConfig(verbose=False, debug=False, log=True, ar=False,
                 solver="SCS", harmonics=(3, 3, 8),
-                sectors=["residential","commercial","industrial","agricultural"],
+                sectors=["residential","commercial","industrial","agricultural","transportation"],
                 enduse="elec_total_MW", weather=["temperature_degF","humidity_pc"],
                 keep_actuals=True, holdout="5w", fold=0,
-                samples=None, percentile=96, random_state=42)
+                samples=None, percentile=96, random_state=42,
+                public_services=True)
 ```
 
 `outlier_regularizer` (default `None`) is a class attribute of
@@ -162,7 +226,14 @@ With the default `None` the TSGAM outlier component is not used.
 
 The prediction API (`DESIGN.md` decision 20), one string location
 (`"Alameda CA"`). It builds its own 2018 sector sum (the same numbers as
-`Total`) and 2018 weather; it does not call `Total`.
+`Total`) and 2018 weather; it does not call `Total`. With
+`public_services=True` (default) and `enduse` `elec_total_MW` or
+`elec_net_MW`, `commercial` includes the `public_services` load except
+transit and `transportation` is the transit, as in `Total` (decision 3c),
+so the default training data equals `Total`'s `elec_total_MW`
+**[tested]**. For any other `enduse` (`nonelec_*`, `elec_baseload_MW`,
+...) nothing is added and `transportation` is zero. An unknown sector
+raises `EstimatorError`.
 
 - `years=None` → hold-out test on 2018: columns weather, `actual`,
   `prediction`, `status` (`T` train / `H` held out). `holdout` is `"<N>h|d|w|m"`

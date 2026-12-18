@@ -122,7 +122,9 @@ def test_replace_dg_sign_and_sector(caches,monkeypatch):
     """`replace_dg` makes DG nonpositive whatever the sign `dgen` gives, and checks the sector"""
     data = caches["R"]
     with pytest.raises(ValueError,match="sector"):
-        sector_dg.replace_dg(data,STATE,COUNTY,"industrial")
+        sector_dg.replace_dg(data,STATE,COUNTY,"other") # not in any sector frame (#82)
+    with pytest.raises(ValueError,match="share"):
+        sector_dg.replace_dg(data,STATE,COUNTY,"industrial",share=1.5)
 
     class _PositiveDG(_FakeDG): # pylint: disable=too-many-ancestors
         """DG with the wrong sign"""
@@ -149,6 +151,7 @@ def test_estimator_uses_dgen_only_for_dg(monkeypatch,enduse,expected):
         return pd.DataFrame({enduse:1.0},index=INDEX)
     monkeypatch.setattr(estimator_module,"Residential",sector)
     monkeypatch.setattr(estimator_module,"Commercial",sector)
-    data = Estimator._load_sectors(["residential","commercial"],STATE,COUNTY,enduse) # pylint: disable=protected-access
+    data = Estimator._load_sectors(["residential","commercial"],STATE,COUNTY,enduse, # pylint: disable=protected-access
+        public_services=False)
     assert seen == [expected,expected]
     assert np.allclose(data[enduse],2.0)
