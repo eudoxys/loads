@@ -155,8 +155,9 @@ raised).
 
 2. Load growth is not considered. The model is trained on the 2018 sector
 loads (residential and commercial loads scaled to the housing units and floor
-area used by `loads.residential` and `loads.commercial`, and the NLR
-industrial and agricultural estimates), so predictions for other years only
+area used by `loads.residential` and `loads.commercial`, and the
+`eudoxys/industry` industrial and agricultural inventory scaled to EIA-861
+2018 industrial sales and shaped by NAICS code), so predictions for other years only
 reflect differences in weather and the calendar.
 
 3. `EstimatorConfig.outlier_regularizer` is a class attribute rather than
@@ -169,8 +170,8 @@ See also
 - [Eudoxys weather](https://www.eudoxys.com/weather)
 - `loads.residential.Residential`
 - `loads.commercial.Commercial`
-- `loads.industry.Industry`
-- `loads.agriculture.Agriculture`
+- `loads.industrial.Industrial`
+- `loads.agricultural.Agricultural`
 """
 
 # python imports
@@ -189,8 +190,8 @@ import tsgam
 from weather import Weather
 from loads.residential import Residential
 from loads.commercial import Commercial
-from loads.industry import Industry
-from loads.agriculture import Agriculture
+from loads.industrial import Industrial
+from loads.agricultural import Agricultural
 
 VERBOSE = False
 """Enables verbose output from this submodule"""
@@ -726,9 +727,9 @@ class Estimator(pd.DataFrame):
             case "commercial":
                 data = Commercial(state,county,dgen=dgen)[[enduse]]
             case "industrial":
-                data = Industry(state,county).loc[enduse].values[0]
+                data = Industrial(state,county,year=REFERENCE_YEAR,dgen=dgen)[[enduse]]
             case "agricultural":
-                data = Agriculture(state,county).loc[enduse].values[0]
+                data = Agricultural(state,county,year=REFERENCE_YEAR,dgen=dgen)[[enduse]]
             case _:
                 raise EstimatorError(f"{sector=} is not a valid load sector")
 

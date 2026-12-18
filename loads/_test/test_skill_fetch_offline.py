@@ -93,8 +93,8 @@ def test_series_pad_estimates_previous_year():
     assert len(out) == 8760 and out["elec_total_MW"].notna().all()
 
 
-def test_series_rejects_flat_sectors_and_dg():
-    with pytest.raises(ValueError, match="flat"):
+def test_series_rejects_unweathered_sectors_and_dg():
+    with pytest.raises(ValueError, match="no weather response"):
         fetch.series("Alameda CA", 2020, "elec_industrial_MW")
     with pytest.raises(ValueError, match="DG"):
         fetch.series("Alameda CA", 2020, "elec_dg_MW")

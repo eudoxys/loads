@@ -2,7 +2,12 @@
 
 The total load module sums the residential, commercial, industrial,
 agricultural and transportation loads of a county for the 2018 reference
-year. It does nothing else: it adds no weather, distributed generation or net
+year. The commercial and transportation sectors include the county's
+public-service loads from `public_services`
+(https://github.com/eudoxys/public_services): street lighting, traffic
+signals, water and wastewater, water conveyance pumping and public buildings
+go to commercial, electric transit to transportation (DESIGN decision 3c). It
+does nothing else: it adds no weather, distributed generation or net
 load columns, and it does not predict or sample other periods. Use
 `loads.estimator.Estimator` to estimate loads for other years, and
 `loads.DG` (`dgen.DG` from https://github.com/eudoxys/dgen) to get
@@ -16,12 +21,13 @@ flowchart TD
 
     NLR --> RESstock --> Residential
     NLR --> COMstock --> Commercial
-    NLR --> Industrial
-    NLR --> Agricultural
-    Transportation[Transportation = 0]
+    industry[(eudoxys/industry)] --> Industrial
+    industry --> Agricultural
+    public_services[(eudoxys/public_services)] -->|all but transit| Commercial2[commercial]
+    public_services -->|transit| Transportation
 
     Residential --> Total[2018 sector loads]
-    Commercial --> Total
+    Commercial --> Commercial2 --> Total
     Industrial --> Total
     Agricultural --> Total
     Transportation --> Total
@@ -39,6 +45,22 @@ To get the 2018 sector loads of Alameda County CA use
 which returns 8760 hourly rows with the columns `elec_residential_MW`,
 `elec_commercial_MW`, `elec_industrial_MW`, `elec_agricultural_MW`,
 `elec_transportation_MW` and `elec_total_MW`, the sum of the sector columns.
+Their 2018 energy (GWh) is
+
+    print((Total("CA","Alameda").sum()/1000).round(1))
+
+which outputs
+
+    elec_residential_MW        3552.7
+    elec_commercial_MW         8445.8
+    elec_industrial_MW         1490.1
+    elec_agricultural_MW         23.4
+    elec_transportation_MW      160.2
+    elec_total_MW             13672.2
+    dtype: float64
+
+The commercial column includes 2327.7 GWh and the transportation column
+160.2 GWh of `public_services` load.
 
 To get the non-electric sector loads instead use
 
@@ -49,24 +71,42 @@ which returns the same columns with the prefix `nonelec_`.
 Caveats
 -------
 
-  - Industrial and agricultural loads are flat unless
-    `Total.INDUSTRY_LOADSHAPE` or `Total.AGRICULTURE_LOADSHAPE` is set.
+  - Industrial and agricultural loads are `loads.industrial.Industrial` and
+    `loads.agricultural.Agricultural` for 2018 (DESIGN decision 4b): the
+    `industry` inventory scaled to EIA-861 2018 industrial sales and shaped
+    by NAICS code. Setting the deprecated `Total.INDUSTRY_LOADSHAPE` or
+    `Total.AGRICULTURE_LOADSHAPE` uses the deprecated
+    `loads.industry.Industry` or `loads.agriculture.Agriculture` with that
+    shape instead (and a `DeprecationWarning`); the cache does not record
+    which was used, so use `refresh=True` after changing them.
 
-  - Transportation loads are currently set to 0 because they are less than
-    1% of total electric loads.
+  - Transportation loads are only the electric transit of
+    `public_services`; other transportation load is not modeled.
+
+  - `public_services` covers the contiguous US and DC; elsewhere (AK, HI)
+    its loads are zero (logged at DEBUG). Its wholesale water conveyance
+    pumping is included, so the commercial sector of the counties with
+    SWP, CAP or Colorado River Aqueduct pumping plants exceeds what EIA-861
+    retail sales show.
+
+  - `public_services` has no non-electric load, so the `nonelec_` columns
+    do not change.
 
   - Large loads as defined by NERC (e.g., data centers) are not included.
 """
 
 import logging
+import warnings
 
 import pandas as pd
-import numpy as np
 
 from fips import Counties
 from cache import Cache
+from public_services import PublicServices
 from loads.residential import Residential
 from loads.commercial import Commercial
+from loads.industrial import Industrial
+from loads.agricultural import Agricultural
 from loads.industry import Industry
 from loads.agriculture import Agriculture
 
@@ -83,13 +123,15 @@ class Total(pd.DataFrame):
 
       - `elec_residential_MW`: total residential building loads
 
-      - `elec_commercial_MW`: total commercial building loads
+      - `elec_commercial_MW`: total commercial building loads, plus every
+        `public_services` load except transit
 
       - `elec_industrial_MW`: total industrial loads
 
       - `elec_agricultural_MW`: total agricultural loads
 
-      - `elec_transportation_MW`: total transportation loads (always 0)
+      - `elec_transportation_MW`: total transportation loads (the
+        `public_services` electric transit)
 
       - `elec_total_MW`: total loads (sum of the sector loads)
 
@@ -106,8 +148,12 @@ class Total(pd.DataFrame):
     """Sectors summed into the total"""
 
     INDUSTRY_LOADSHAPE = None
+    """Deprecated: loadshape of the deprecated `loads.industry.Industry`
+    (`None` uses `loads.industrial.Industrial`)"""
+
     AGRICULTURE_LOADSHAPE = None
-    """Default sector loadshapes (None is a flat load)"""
+    """Deprecated: loadshape of the deprecated `loads.agriculture.Agriculture`
+    (`None` uses `loads.agricultural.Agricultural`)"""
 
     TRAINING_YEAR = 2018
     """Year of the sector loads"""
@@ -154,7 +200,7 @@ class Total(pd.DataFrame):
         # identify location of cached results
         if self.CACHEDIR:
             Cache.CACHEDIR = self.CACHEDIR
-        cache = Cache(package="loads",version=5,path=[state,county,f"T_{fuel}_1h_sectors.csv.gz"])
+        cache = Cache(package="loads",version=6,path=[state,county,f"T_{fuel}_1h_sectors.csv.gz"])
 
         # load from cache
         data = None
@@ -202,27 +248,44 @@ class Total(pd.DataFrame):
             )
         data[f"{fuel}_commercial_MW"] = Commercial(state,county,dgen=False,refresh=refresh)[f"{fuel}_total_MW"]
 
-        # make flat loadshape for industry and agriculture
-        loadshape = pd.DataFrame(data=np.ones(len(data)),index=data.index)
+        # industrial and agricultural loads from eudoxys/industry (decision 4b)
+        for sector,current,legacy,loadshape in [
+                ("industrial",Industrial,Industry,cls.INDUSTRY_LOADSHAPE),
+                ("agricultural",Agricultural,Agriculture,cls.AGRICULTURE_LOADSHAPE),
+                ]:
+            if loadshape is None:
+                values = current(state,county,year=cls.TRAINING_YEAR,dgen=False,
+                    refresh=refresh)[f"{fuel}_total_MW"]
+            else:
+                warnings.warn(f"Total.{'INDUSTRY' if legacy is Industry else 'AGRICULTURE'}"
+                    f"_LOADSHAPE is deprecated; it uses the deprecated {legacy.__module__}",
+                    DeprecationWarning,stacklevel=3)
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore",DeprecationWarning)
+                    values = legacy(state,county,loadshape)[f"{fuel}_total_MW"]
+            data[f"{fuel}_{sector}_MW"] = values.reindex(data.index).fillna(0.0)
 
-        # industrial and agricultural electric loads have no DG, so net is total
-        column = f"{fuel}_{'net' if fuel == 'elec' else 'total'}_MW"
-        data[f"{fuel}_industrial_MW"] = Industry(
-            state,
-            county,
-            loadshape if cls.INDUSTRY_LOADSHAPE is None else cls.INDUSTRY_LOADSHAPE,
-            )[column]
-        data[f"{fuel}_agricultural_MW"] = Agriculture(
-            state,
-            county,
-            loadshape if cls.AGRICULTURE_LOADSHAPE is None else cls.AGRICULTURE_LOADSHAPE,
-            )[column]
-
-        # set transportation to zero until data is available
+        # public services: transit is transportation, the rest is commercial
+        # (DESIGN decision 3c, public_services decision 12)
         data[f"{fuel}_transportation_MW"] = 0.0
+        if fuel == "elec":
+            public = cls._public_services(state,county,data.index)
+            data["elec_commercial_MW"] += public["elec_commercial_MW"]
+            data["elec_transportation_MW"] += public["elec_transportation_MW"]
 
         data[f"{fuel}_total_MW"] = data[[f"{fuel}_{x}_MW" for x in cls.SECTORS]].sum(axis=1)
         return data
+
+    @classmethod
+    def _public_services(cls,state:str,county:str,index:pd.DatetimeIndex) -> pd.DataFrame:
+        """@private `public_services` load in the commercial and transportation sectors"""
+        try:
+            public = PublicServices(state,county,cls.TRAINING_YEAR,collect=PublicServices.SECTORS)
+        except KeyError as err:
+            _logger.debug(f"{state=} {county=}: no public_services load ({err})")
+            return pd.DataFrame(0.0,index=index,
+                columns=["elec_commercial_MW","elec_transportation_MW"])
+        return public[["elec_commercial_MW","elec_transportation_MW"]].reindex(index).fillna(0.0)
 
     @classmethod
     def makeargs(cls,**kwargs):

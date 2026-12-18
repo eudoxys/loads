@@ -14,7 +14,7 @@ Update this file in the same PR that adds, moves, or deletes a file.
 
 ## Task index
 
-- Add a sector or data source: copy `loads/industry.py` (flat shape) or `loads/residential.py` (stock + scaling); wire it into `loads/total.py`; export in `loads/__init__.py`; add a test in `loads/_test/`; add rows here
+- Add a sector or data source: copy `loads/industrial.py` (sibling-package source, year argument, sector DG) or `loads/residential.py` (stock + scaling); wire it into `loads/total.py`; export in `loads/__init__.py`; add a test in `loads/_test/`; add rows here
 - Change an output column: module docstring example, `loads/__init__.py` "Load data" section, `README.md`, `DESIGN.md` contracts table
 - Add a CLI option or dataset: `loads/cli.py` (`_getdata`, parser), the class's annotated `__init__` argument (see `makeargs` in `CLAUDE.md`), `loads/__init__.py` Syntax section
 - Change calibration: `loads/calibrate.py` (`Calibrate`, `CalibrateConfig`) and one module per method (`loads/_calibrate_energy.py`, `_calibrate_energypeak.py`, `_calibrate_peaks.py`, `_calibrate_hourly.py`); fast tests `loads/_test/test_calibrate_config.py`, `test_calibrate_panel.py`, `test_calibrate_energy.py`, `test_calibrate_synthetic.py`, `test_calibrate_peaks.py`, `test_calibrate_hourly.py`; August 2020 test `loads/_test/test_calibrate.py`; re-run `loads/_validate/validate_calibrate*.py` (method comparison: `validate_calibrate_methods.py`) and update `loads/_validate/README.md`; review EIA-930 calibration with `loads/_review/review_calibrated_{nodes,counties}_marimo.py`; update the skill (`loads/skill/SKILL.md`, `reference/api.md`, `reference/footguns.md`) and `loads/_test/test_skill_loads_api.py`
@@ -39,13 +39,16 @@ Update this file in the same PR that adds, moves, or deletes a file.
 | `loads/floorarea.py` | `Floorarea`: OpenEI commercial floor area | scales commercial; tested by `_test/test_floorarea.py` |
 | `loads/residential.py` | `Residential`: ResStock → `elec_*_MW`/`nonelec_*_MW`; `elec_dg_MW` from `eudoxys/dgen` unless `dgen=False` (#76) | cache `R.csv.gz` v1 (stock PV); archive use tested by `_test/test_archive.py`; sector DG by `_test/test_sector_dg.py` |
 | `loads/commercial.py` | `Commercial`: ComStock → `elec_*_MW`/`nonelec_*_MW`, plus buildings outside ComStock (CBECS, #79) | cache `C.csv.gz` v2 (ComStock only, stock PV); archive use tested by `_test/test_archive.py`; unmatched load by `_test/test_commercial_unmatched.py`; `elec_dg_MW` from `eudoxys/dgen` unless `dgen=False` (#76), tested by `_test/test_sector_dg.py` |
-| `loads/industry.py` | `Industry`: NREL county industrial energy, flat shape, without NAICS 11 | 2014 data; NAICS 11 is in `Agriculture` (tested by `_test/test_sector_overlap.py`) |
-| `loads/agriculture.py` | `Agriculture`: NREL county agricultural energy (NAICS 11), flat shape | 2014 data; end-use rows only, subtotal rows left out |
-| `loads/transportation.py` | `Transportation`: stub | raises `NotImplementedError`; `Total` uses 0 |
+| `loads/industrial.py` | `Industrial`: hourly county industrial load (without NAICS 11) of a year from `eudoxys/industry`, NAICS shapes; `elec_dg_MW` its share of the `dgen` industrial DG (#82) | cache `I_{year}.csv.gz` v1 (no DG); tested by `_test/test_industrial_sectors.py` |
+| `loads/agricultural.py` | `Agricultural` (subclass of `Industrial`): the NAICS 11 load | cache `A_{year}.csv.gz` v1; tested by `_test/test_industrial_sectors.py` |
+| `loads/_industry_load.py` | `county_load()` (private): `industry.Inventory` × `industry.LoadShape` by NAICS code; non-electric from the deprecated modules | imports the `industry` package, not `loads.industry`; tested by `_test/test_industrial_sectors.py` |
+| `loads/industry.py` | deprecated `Industry`: NREL county industrial energy, flat shape, without NAICS 11 | 2014 data; `DeprecationWarning`; still read for `Industrial` non-electric columns; NAICS 11 is in `Agriculture` (tested by `_test/test_sector_overlap.py`) |
+| `loads/agriculture.py` | deprecated `Agriculture`: NREL county agricultural energy (NAICS 11), flat shape | 2014 data; `DeprecationWarning`; end-use rows only, subtotal rows left out |
+| `loads/transportation.py` | `Transportation`: stub | raises `NotImplementedError`; `Total` uses the `public_services` transit |
 | `loads/dgen.py` | legacy `DG` hourly county DG from EIA-861M small-scale PV by load share, `DG.merge`, `SmallScaleSolar`, `compile()`; docstring says how to replace its results with `eudoxys/dgen` | not used by `loads` (DESIGN decision 10c; `loads.DG`, CLI `-G` and the skill use `eudoxys/dgen`); reads `wecc/county_mwh.csv` and, for `profile="dgen"`, `wecc/county_dg.csv.gz`; pinned by the legacy tests in `_test/test_skill_loads_api.py` |
-| `loads/_sector_dg.py` | `replace_dg()` (private): `Residential`/`Commercial` `elec_dg_MW` from the `eudoxys/dgen` sector DG (#76) | imports the `dgen` package, not `loads.dgen`; tested by `_test/test_sector_dg.py` |
+| `loads/_sector_dg.py` | `replace_dg()` (private): `Residential`/`Commercial`/`Industrial`/`Agricultural` `elec_dg_MW` from the `eudoxys/dgen` sector DG (#76, #82) | imports the `dgen` package, not `loads.dgen`; tested by `_test/test_sector_dg.py` |
 | `loads/_solar_estimator.py` | `SolarEstimator` (private) | not used by `DG` default path |
-| `loads/total.py` | `Total`: 2018 sector loads and their sum, nothing more | cache `T_{fuel}_1h_sectors.csv.gz` v3 |
+| `loads/total.py` | `Total`: 2018 sector loads (with `public_services` in commercial and transportation) and their sum, nothing more | cache `T_{fuel}_1h_sectors.csv.gz` v6 |
 | `loads/estimator.py` | `Estimator`, `EstimatorConfig`: TSGAM by `"County ST"` | tested by `_test/test_estimator.py` |
 | `loads/energy.py` | `Energy`: periodic county energy (MWh); `__main__` writes `wecc/county_mwh.csv`, `county_cf.csv` | sums `Estimator` estimates; tested by `_test/test_energy.py` (stubbed `Estimator`) |
 | `loads/calibrate.py` | `Calibrate`: calibrates a standard `loads` frame (e.g., `Total`, `Estimator`) with the method its `CalibrateConfig` data chooses, same columns out; `CalibrateTotal`/`CalibrateNet`: the same for panels of county (`County ST`) or geohash total or net loads, DG from the config; re-exports the classes below and `CalibrationError` | tested by `_test/test_calibrate_config.py`, `_test/test_calibrate_panel.py` |
@@ -146,7 +149,8 @@ the rule to keep `county_dg*.csv.gz` until its users approve an update.
 | `loads/_test/test_commercial_unmatched.py` | `Commercial` unmatched load: CBECS allocation by `no_match` floor area, shape and totals (#79) | fast, offline (synthetic cache file) |
 | `loads/_test/test_sector_dg.py` | `Residential`/`Commercial` replace the stock PV with the `dgen` sector DG (sign, net load, cache unchanged, `dgen=False`); `Estimator` asks for it only for DG/net `enduse` (#76) | fast, offline (synthetic cache files, stubbed `dgen.DG`) |
 | `loads/_test/test_floorarea.py` | `Floorarea` county selection, including one-row counties (#72) | fast, offline (synthetic cache file) |
-| `loads/_test/test_sector_overlap.py` | `Industry` + `Agriculture` count NAICS 11 energy once | fast, offline (synthetic source files) |
+| `loads/_test/test_sector_overlap.py` | deprecated `Industry` + `Agriculture` count NAICS 11 energy once | fast, offline (synthetic source files) |
+| `loads/_test/test_industrial_sectors.py` | `Industrial`/`Agricultural`: NAICS split, shapes, non-electric, industrial DG split, `other` DG in neither, cache, deprecation warnings (#82) | fast, offline (synthetic `industry` sources, stubbed `dgen.DG`) |
 | `loads/_test/test_estimator.py` | `Estimator` holdout, year handling and sampling | sampling and fold tests offline; the rest network (weather, stock data) |
 | `loads/_test/test_skill_*.py` | `loads.skill` tests; `test_skill_loads_api.py` pins documented `loads` behavior | offline except `test_skill_network.py` (`LOADS_TEST_SKILL=1`) |
 | `loads/_test/skill_synthetic.py` | synthetic county frames for the skill tests | |

@@ -91,10 +91,12 @@ https://github.com/eudoxys/wecc) instead of being built.
 
   - The `network` tests read the real archive for Alameda County CA into an
     empty temporary cache (`RESstock`, `COMstock`, `Units`, `Floorarea`,
-    `Industry`, `Agriculture`, `Total`'s own cache file, and the `Total`
-    sector sum built from the archived sector files with `Total`'s own file
-    kept out of reach), with every original source pointed at an invalid
-    host so a rebuild fails. They
+    the deprecated `Industry` and `Agriculture`, `Total`'s own cache file,
+    and the `Total` sector sum built from the archived sector files with
+    `Total`'s own file kept out of reach), with every original source
+    pointed at an invalid host so a rebuild fails. `Industrial` and
+    `Agricultural` files are not archived yet, so the `Total` tests build
+    them from the `industry` sources (NLR, EIA, Census). They
     download about 25 MB and take about 20 seconds.
 
 	pytest test_archive.py
@@ -115,11 +117,27 @@ Sector overlap test
 -------------------
 
 `test_sector_overlap.py` checks, offline on synthetic source files, that the
-NREL NAICS 11 (agriculture) energy is counted once: `Industry` leaves out
-NAICS 11 and `Agriculture` leaves out the end-use subtotal rows, so their sum
-equals the industry source total.
+NREL NAICS 11 (agriculture) energy is counted once by the deprecated
+modules: `Industry` leaves out NAICS 11 and `Agriculture` leaves out the
+end-use subtotal rows, so their sum equals the industry source total.
 
 	pytest test_sector_overlap.py
+
+Industrial and agricultural sector test
+---------------------------------------
+
+`test_industrial_sectors.py` checks, offline, `Industrial` and
+`Agricultural` (issue #82): `industry.Inventory` and `industry.QPC` are
+synthetic, the deprecated modules read a synthetic national table, the cache
+archives are disabled, and `dgen.DG` is the synthetic DG of
+`test_sector_dg.py`. It checks the columns and index, that NAICS 11 goes to
+`Agricultural` and every other code to `Industrial` once, the QPC schedule in
+local standard time, the non-electric columns from the deprecated modules,
+the split of the `dgen` industrial DG by energy, that the `other` DG is in
+neither, that net load is not clipped, cache reads, `refresh`, and the
+`DeprecationWarning` of the deprecated modules. It takes a few seconds.
+
+	pytest test_industrial_sectors.py
 
 Agent skill tests
 -----------------

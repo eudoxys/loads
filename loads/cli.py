@@ -82,7 +82,14 @@ Caveats
     managing the cache data).
 
   - The `total` dataset always returns the 2018 sector loads, so `-Y` has
-    no effect on it. The year is only used by the `weather` dataset.
+    no effect on it. The year is used by the `weather`, `industrial` and
+    `agricultural` datasets (the `industrial` and `agricultural` default is
+    2018).
+
+  - The `industrial` and `agricultural` datasets need a county
+    (`loads.industrial.Industrial`, `loads.agricultural.Agricultural`); the
+    state-wide tables of the deprecated `loads.industry` and
+    `loads.agriculture` modules are no longer printed.
 
   - `plot` only supports the `weather` and `total` datasets at present.
 
@@ -103,10 +110,10 @@ import matplotlib.pyplot as plt
 # pylint: disable=unused-import
 from weather import Weather
 
-from loads.agriculture import Agriculture
+from loads.agricultural import Agricultural
 from loads.commercial import Commercial
 from loads.comstock import COMstock
-from loads.industry import Industry
+from loads.industrial import Industrial
 from loads.residential import Residential
 from loads.resstock import RESstock
 from loads.total import Total
@@ -268,12 +275,12 @@ def _getdata(args):
             data = source(**kwargs)
 
         case "industrial":
-            kwargs = Industry.makeargs(**vars(args))
-            data = Industry(**kwargs)
+            kwargs = Industrial.makeargs(**vars(args))
+            data = Industrial(**kwargs)
 
         case "agricultural":
-            kwargs = Agriculture.makeargs(**vars(args))
-            data = Agriculture(**kwargs)
+            kwargs = Agricultural.makeargs(**vars(args))
+            data = Agricultural(**kwargs)
 
         case "weather":
             kwargs = Weather.makeargs(**vars(args))
@@ -287,7 +294,7 @@ def _getdata(args):
 
         case None:
             data = None
-            for source in [Residential,Commercial,Industry,Agriculture]:
+            for source in [Residential,Commercial,Industrial,Agricultural]:
                 kwargs = source.makeargs(**vars(args))
                 tmp = source(**kwargs)
                 if data is None:

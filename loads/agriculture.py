@@ -1,4 +1,11 @@
-"""Agricultural load data
+"""Agricultural load data (deprecated)
+
+**Deprecated:** use `loads.agricultural.Agricultural`, which takes its electric load from
+the `industry` package (https://www.eudoxys.com/industry), scaled to EIA-861
+industrial sales and shaped by NAICS code (DESIGN decision 4b, issue #82).
+This module is kept in place as a legacy module: constructing
+`Agriculture` issues a `DeprecationWarning`, and `loads.agricultural.Agricultural` still reads its
+non-electric energy (DESIGN decision 4c).
 
 Collects agricultural load data at state/county level. Data is based on [NREL US
 County-Level Industrial Energy Use](https://data.nrel.gov/submissions/97), which
@@ -55,6 +62,7 @@ Caveat
 
 import os
 import logging
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -115,6 +123,9 @@ class Agriculture(pd.DataFrame):
 
           - `refresh`: force reload of data from the online source
         """
+
+        warnings.warn("loads.agriculture.Agriculture is deprecated; use loads.agricultural.Agricultural",
+            DeprecationWarning,stacklevel=2)
 
         # set cache location
         if self.CACHEDIR :

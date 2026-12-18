@@ -5,7 +5,10 @@ Electric loads data accessor and multi-sector load data tool
 
 `loads` builds hourly, county-level US electric (and non-electric) load models
 from public data sources, mostly for the WECC region. It compiles residential,
-commercial, industrial, and agricultural loads for 2018, predicts them for
+commercial, industrial, and agricultural loads for 2018 (industrial and
+agricultural from [`industry`](https://www.eudoxys.com/industry), plus the
+public-service loads of
+[`public_services`](https://www.eudoxys.com/public_services)), predicts them for
 other years from weather with a time-series model (TSGAM), calibrates
 county loads to state energy and regional peak targets, and aggregates
 counties onto network nodes such as the WECC 240-bus model.
@@ -150,9 +153,46 @@ Get the 2018 load of Alameda County CA by sector and the sum of the sectors.
 
 which returns 8760 hourly rows with the columns `elec_residential_MW`,
 `elec_commercial_MW`, `elec_industrial_MW`, `elec_agricultural_MW`,
-`elec_transportation_MW` and `elec_total_MW`. `Total` only sums the sectors:
-it has no weather, distributed generation or net load columns and does not
-predict other years.
+`elec_transportation_MW` and `elec_total_MW`. Commercial includes the
+county's public-service loads (street lighting, water, wastewater, public
+buildings, ...) and transportation its electric transit, from
+`public_services`. Its 2018 energy (GWh) is
+
+    print((Total("CA","Alameda").sum()/1000).round(1))
+
+which outputs
+
+    elec_residential_MW        3552.7
+    elec_commercial_MW         8445.8
+    elec_industrial_MW         1490.1
+    elec_agricultural_MW         23.4
+    elec_transportation_MW      160.2
+    elec_total_MW             13672.2
+    dtype: float64
+
+`Total` only sums the sectors: it has no weather, distributed generation or
+net load columns and does not predict other years.
+
+### Industrial and agricultural loads
+
+`Industrial` and `Agricultural` give a county's hourly industrial and
+agricultural (NAICS 11) load for a year: the `industry` inventory of
+electricity by NAICS code, scaled to the year's EIA-861 industrial sales and
+shaped by NAICS operating schedule, with their share of the county's
+industrial rooftop solar in `elec_dg_MW`:
+
+    from loads import Industrial
+    print((Industrial("CA","Alameda")[["elec_total_MW","elec_dg_MW","elec_net_MW"]].sum()/1000).round(1))
+
+which outputs the 2018 energy (GWh)
+
+    elec_total_MW    1490.1
+    elec_dg_MW        -87.1
+    elec_net_MW      1403.0
+    dtype: float64
+
+The older `loads.industry.Industry` and `loads.agriculture.Agriculture`
+(flat 2014 NREL energy) are deprecated.
 
 ### Load estimates
 

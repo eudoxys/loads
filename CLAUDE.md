@@ -29,12 +29,16 @@ Sibling eudoxys packages are core dependencies (installed from GitHub via
 `requirements.txt`): `cache` (local data cache), `fips` (state/county lookups),
 `weather` (NSRDB weather), `eia` (EIA forms 861/861m), `geohash`, `dgen`
 (county sector small-scale solar; `Residential`/`Commercial` `elec_dg_MW`,
-DESIGN decision 10b). The TSGAM model comes from `tsgam` (github.com/cvxgrp/tsgam).
+DESIGN decision 10b; `Industrial`/`Agricultural`, 10d), `industry`
+(county industrial electricity by NAICS code and NAICS load shapes;
+`Industrial`/`Agricultural`, DESIGN decision 4b) and `public_services`
+(public-service loads that `Total` adds to commercial and transportation,
+DESIGN decision 3c). The TSGAM model comes from `tsgam` (github.com/cvxgrp/tsgam).
 
 ## Core conventions
 
 **Data classes subclass `pd.DataFrame`.** Each accessor (`RESstock`,
-`Residential`, `Commercial`, `Industry`, `Total`, `Calibrate`, ...) does all its
+`Residential`, `Commercial`, `Industrial`, `Total`, `Calibrate`, ...) does all its
 work in `__init__` and ends with `super().__init__(data)`. `Units` subclasses
 `float` with `__new__`. Keep this pattern when adding a source.
 
@@ -112,8 +116,10 @@ Raw stock columns use `{fuel}_{enduse}` (`elec_`, `gas_`, `oil_`, `lng_`
 
 **Time index.** Hourly, tz-aware UTC, index name `timestamp`, 8760 rows for the
 2018 reference year (8784 in leap years). RESstock/COMstock data is 2018 (AMY
-2018); the industrial/agricultural inventory is 2014 energy (NREL #97, published
-2018), with NAICS 11 in `Agriculture` only. `Total.TRAINING_YEAR = 2018`.
+2018); `Industrial`/`Agricultural` take a `year` (default 2018): the 2014
+NREL #97 inventory scaled to that year's EIA-861 industrial sales by
+`eudoxys/industry`, with NAICS 11 in `Agricultural` only.
+`Total.TRAINING_YEAR = 2018`.
 
 **Location arguments.** Most classes take `state` (two-letter code) and
 `county` (name without "County", e.g. `"Alameda"`) and validate with
@@ -193,6 +199,19 @@ make docs                           # pdoc → ./docs (creates its own .venv)
   `sys.path` (e.g. `cd loads && pylint *.py`), `loads/dgen.py` shadows the
   package. Tests of `Residential`/`Commercial` that read synthetic cache
   files must set `DGEN=False` or stub `dgen.DG` (see `_test/test_sector_dg.py`).
+- `loads/industry.py` and `loads/agriculture.py` (`Industry`,
+  `Agriculture`: flat 2014 NREL energy) are deprecated (DESIGN decision 4b)
+  and kept in place: they warn on construction, and package code uses them
+  only for the non-electric columns of `Industrial`/`Agricultural`
+  (decision 4c) and for the deprecated `Total.INDUSTRY_LOADSHAPE`/
+  `AGRICULTURE_LOADSHAPE`. Inside `loads`, `import industry` is the
+  `eudoxys/industry` package and `loads.industry` this module (the same
+  shadowing as `dgen` when `loads/` is on `sys.path`). Removing them is a
+  separate PR.
+- `Industrial`/`Agricultural` net load is not clipped and can be negative
+  at midday where the industrial DG is large (decision 10d). `Estimator`
+  trains without the `public_services` loads that `Total` adds (decision
+  3c), so the two differ by that load.
 - `Energy` requires a list/tuple `year` (the cache name uses `min(year)`),
   its cache ignores `counties`, and a failing county appends the previous
   county's result.

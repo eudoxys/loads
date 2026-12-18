@@ -63,25 +63,88 @@ def test_total_sums_sectors_only(monkeypatch, tmp_path):
                                   "elec_dg_MW": -1.0}, index=idx)
         return Stock
 
-    def flat(value):
-        def build(state, county, loadshape, refresh=False):
-            return pd.DataFrame({"elec_net_MW": value * loadshape[0], "nonelec_total_MW": value / 2 * loadshape[0]})
-        return build
+    def inventory(value):
+        # DESIGN.md decision 4b: Industrial/Agricultural for the training year, no DG
+        class Sector(pd.DataFrame):
+            def __init__(self, state, county, *, year=None, dgen=None, refresh=False):
+                assert year == loads.Total.TRAINING_YEAR and dgen is False
+                super().__init__({"elec_total_MW": value, "nonelec_total_MW": value / 2,
+                                  "elec_dg_MW": -1.0}, index=idx)
+        return Sector
+
+    class Public(pd.DataFrame):
+        # DESIGN.md decision 3c: public_services folded into commercial and transportation
+        SECTORS = {"elec_commercial": [], "elec_transportation": []}
+
+        def __init__(self, state, county, year=2018, *, collect=None):
+            assert year == loads.Total.TRAINING_YEAR and collect is self.SECTORS
+            super().__init__({"elec_commercial_MW": 2.0, "elec_transportation_MW": 1.0}, index=idx)
 
     monkeypatch.setattr(Cache, "CACHEDIR", str(tmp_path))
     monkeypatch.setattr(total, "Residential", stock(10.0))
     monkeypatch.setattr(total, "Commercial", stock(20.0))
-    monkeypatch.setattr(total, "Industry", flat(3.0))
-    monkeypatch.setattr(total, "Agriculture", flat(1.0))
+    monkeypatch.setattr(total, "Industrial", inventory(3.0))
+    monkeypatch.setattr(total, "Agricultural", inventory(1.0))
+    monkeypatch.setattr(total, "PublicServices", Public)
     out = loads.Total("CA", "Alameda", refresh=True)
     assert tuple(out.columns) == schema.TOTAL_COLUMNS  # no weather, DG or net load
     assert out.index.name == "timestamp" and str(out.index.tz) == "UTC"
-    assert np.allclose(out["elec_total_MW"], 34.0) and (out["elec_transportation_MW"] == 0).all()
+    assert np.allclose(out["elec_total_MW"], 37.0) and np.allclose(out["elec_commercial_MW"], 22.0)
+    assert np.allclose(out["elec_transportation_MW"], 1.0)
     non = loads.Total("CA", "Alameda", fuel="nonelec", refresh=True)
     assert list(non.columns) == [c.replace("elec_", "nonelec_") for c in schema.TOTAL_COLUMNS]
-    assert np.allclose(non["nonelec_total_MW"], 17.0)
+    assert np.allclose(non["nonelec_total_MW"], 17.0)  # public_services has no non-electric load
+    assert (non["nonelec_transportation_MW"] == 0).all()
     with pytest.raises(ValueError, match="fuel"):
         loads.Total("CA", "Alameda", fuel="gas")
+
+
+def test_total_without_public_services(monkeypatch, tmp_path):
+    # public_services covers CONUS and DC only: elsewhere its loads are zero
+    import loads.total as total
+    idx = pd.date_range("2018-01-01", periods=24, freq="1h", tz="UTC", name="timestamp")
+
+    class Missing:
+        SECTORS = {}
+
+        def __init__(self, *args, **kwargs):
+            raise KeyError("state='AK' is not covered (CONUS states and DC only)")
+
+    monkeypatch.setattr(total, "PublicServices", Missing)
+    out = total.Total._public_services("AK", "Anchorage", idx)
+    assert list(out.columns) == ["elec_commercial_MW", "elec_transportation_MW"]
+    assert (out == 0).all().all() and out.index.equals(idx)
+
+
+def test_total_legacy_loadshape_warns(monkeypatch, tmp_path):
+    # the deprecated Total.INDUSTRY_LOADSHAPE uses the deprecated loads.industry.Industry
+    import loads.total as total
+    from cache import Cache
+
+    idx = pd.date_range("2018-01-01", periods=24, freq="1h", tz="UTC", name="timestamp")
+
+    def stock(*args, **kwargs):
+        return pd.DataFrame({"elec_total_MW": 1.0, "nonelec_total_MW": 1.0}, index=idx)
+
+    def legacy(state, county, loadshape, refresh=False):
+        return pd.DataFrame({"elec_total_MW": 5.0 * loadshape[0], "nonelec_total_MW": 0.0}, index=idx)
+
+    monkeypatch.setattr(Cache, "CACHEDIR", str(tmp_path))
+    for name in ("Residential", "Commercial", "Industrial", "Agricultural"):
+        monkeypatch.setattr(total, name, stock)
+    monkeypatch.setattr(total, "Industry", legacy)
+    class Missing:
+        SECTORS = {}
+
+        def __init__(self, *args, **kwargs):
+            raise KeyError("not covered")
+
+    monkeypatch.setattr(total, "PublicServices", Missing)
+    monkeypatch.setattr(total.Total, "INDUSTRY_LOADSHAPE", pd.DataFrame({0: 2.0}, index=idx))
+    with pytest.warns(DeprecationWarning, match="INDUSTRY_LOADSHAPE"):
+        out = total.Total("CA", "Alameda", refresh=True)
+    assert np.allclose(out["elec_industrial_MW"], 10.0)
+    assert np.allclose(out["elec_agricultural_MW"], 1.0)
 
 
 def test_estimator_constants_match_schema():
@@ -124,8 +187,14 @@ def test_sector_dgen_documented():
         p = params(cls.__init__)
         assert p["dgen"].kind is inspect.Parameter.KEYWORD_ONLY
         assert p["dgen"].default is None and cls.DGEN is True
+    for cls in (loads.Industrial, loads.Agricultural):
+        p = params(cls.__init__)
+        assert list(p) == ["self", "state", "county", "year", "dgen", "refresh"]
+        assert all(p[x].kind is inspect.Parameter.KEYWORD_ONLY for x in ("year", "dgen", "refresh"))
+        assert p["year"].default is None and cls.YEAR == schema.TRAINING_YEAR
+        assert p["dgen"].default is None and cls.DGEN is True
     from loads._sector_dg import SECTORS
-    assert SECTORS == ["residential", "commercial"]
+    assert SECTORS == ["residential", "commercial", "industrial"]  # no `other` (#82)
 
 
 def test_commercial_unmatched_documented():

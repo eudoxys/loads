@@ -213,8 +213,9 @@ y = ls.fit_energy_peak(df["elec_total_MW"], energy=12.3e6, peak=2450.0)
 
 EIA retail sales are delivered energy net of behind-the-meter solar for
 many customers; decide whether to match `elec_total_MW` or `elec_net_MW`
-and say which. Industrial EIA sales are not comparable to the flat NLR
-inventory without checking.
+and say which. `Industrial` + `Agricultural` state totals equal EIA-861
+industrial sales by construction (gross of the industrial DG, which their
+`elec_net_MW` subtracts); their county split is the 2014 inventory's.
 
 ### Panel shaping to state energy and regional peaks (`CalibrateEnergyPeak`)
 

@@ -43,8 +43,9 @@ TOTAL_COLUMNS = SECTOR_COLUMNS + ("elec_total_MW",)
 """Columns of `loads.Total` (in order): the sectors and their sum, nothing else."""
 
 WEATHER_DRIVEN_SECTORS = ("residential", "commercial")
-"""Sectors whose shape follows weather. Industrial and agricultural are flat
-(constant) load shapes; transportation is always zero."""
+"""Sectors whose shape follows weather. Industrial and agricultural follow
+NAICS operating schedules (agriculture flat) and transportation is the
+`public_services` electric transit; none responds to weather."""
 
 TRAINING_YEAR = 2018
 """RESstock/COMstock reference year; `Total` reports it and `Estimator`

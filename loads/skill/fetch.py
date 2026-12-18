@@ -179,7 +179,7 @@ def series(
     if column not in schema.PREDICTABLE_TARGETS:
         raise ValueError(
             f"{column!r} cannot be estimated; use one of {sorted(schema.PREDICTABLE_TARGETS)}. "
-            "Industrial and agricultural loads are flat: take them from training(). "
+            "Industrial and agricultural loads have no weather response: take them from training(). "
             "DG is not estimated: use dgen.DG (county_loads(dg=True))."
         )
     sectors, enduse = schema.PREDICTABLE_TARGETS[column]
@@ -224,8 +224,8 @@ def county_loads(
 
     Returns the estimator weather columns and `elec_total_MW`. With
     `sectors=True`, residential and commercial are estimated from weather
-    and industrial, agricultural and transportation are copied from the flat
-    2018 `Total` level.
+    and industrial, agricultural and transportation are set to their 2018
+    `Total` mean (their hourly operating schedules are not carried over).
 
     `total="direct"` estimates `elec_total_MW` with its own model (all
     sectors, the `Estimator` default); `"sum"` sets it to the sum of the
@@ -270,7 +270,7 @@ def county_loads(
             col = f"elec_{s}_MW"
             if s not in schema.WEATHER_DRIVEN_SECTORS:
                 out[col] = float(ref[col].mean()) if col in ref.columns else 0.0
-        notes.append("industrial/agricultural flat at 2018 training level; transportation 0")
+        notes.append("industrial/agricultural/transportation set to their 2018 training mean")
         if total == "sum":
             out["elec_total_MW"] = out[list(schema.SECTOR_COLUMNS)].sum(axis=1)
 

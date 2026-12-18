@@ -11,8 +11,9 @@ question. Summarized from the `loads` package docstring and source
 ResStock 2018 (5 types) ─┐ × Census housing units ─────────► Residential
 ComStock 2018 (14 types) ┘ × OpenEI floor area (no apts) ──► Commercial
 CBECS 2018 service/other/vacant × unmatched floor area ────► Commercial
-NLR #97 county inventories, annual → average MW, flat ───────► Industry, Agriculture
-transportation ──────────────────────────────────────────────► 0
+NLR #97 × EIA-861 industrial sales (industry) × NAICS shape ─► Industrial, Agricultural
+public_services: transit ────────────────────────────────────► transportation
+public_services: lighting, water, public buildings, ... ─────► + commercial (Total only)
                       Σ sectors (2018)                         →  Total
                       Σ sectors (2018)  +  NSRDB 2018 weather  →  Estimator TSGAM fit
                       NSRDB weather for the target period      →  Estimator predict
@@ -33,11 +34,19 @@ one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate 
    about 118 TWh/yr) is then allocated by unmatched floor area and added
    with the county's ComStock electric shape (`unmatched=False` turns it
    off). Public buildings in that floor area are left to `public_services`.
-3. **Industry and agriculture.** Annual county energy from NLR submission
-   #97 (TBtu/yr → MW average). No hourly, daily or seasonal shape; not
-   weather-driven; not checked against EIA.
-4. **Sector sum.** `Total` sums the 2018 sector loads: total = Σ sectors,
-   and nothing more (no weather, DG or net load).
+3. **Industry and agriculture.** The `industry` package's county
+   electricity by NAICS code (NLR submission #97, scaled so each state's
+   total equals the year's EIA-861 industrial retail sales) times its NAICS
+   shape: Census QPC operating schedules for manufacturing, flat for
+   agriculture, mining and the rest. NAICS 11 is agricultural. Not
+   weather-driven. Non-electric load is the unscaled 2014 #97 energy of the
+   deprecated `Industry`/`Agriculture`, shaped like the electric load.
+   Their DG is the `dgen` industrial DG split by energy (#82).
+4. **Sector sum.** `Total` sums the 2018 sector loads, with the
+   `public_services` loads in commercial (all but transit) and
+   transportation (transit): total = Σ sectors, and nothing more (no
+   weather, DG or net load). `Estimator` trains without the
+   `public_services` loads.
 5. **TSGAM.** `Estimator` sums the configured sectors' 2018 `enduse` and
    fits, on its log, a time-series generalized additive model
    (`tsgam`): Fourier terms for yearly/weekly/daily periodicity
@@ -93,8 +102,8 @@ one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate 
   `elec_total_MW`, and nothing more;
 - `Estimator`: the weather inputs and one TSGAM-estimated column for every
   hour of the requested years;
-- estimated load follows temperature and humidity; industrial and
-  agricultural load do not depend on weather;
+- estimated load follows temperature and humidity; industrial,
+  agricultural and public-service load do not depend on weather;
 - `DG.merge`: DG never positive, net = total + DG;
 - inputs and sector loads are cached (`refresh=True` to rebuild);
   estimates are deterministic, samples too for a given `random_state`.
@@ -105,7 +114,8 @@ one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate 
   unless calibration is applied afterwards (`Calibrate` or a `Calibrate*`
   class, or the
   precomputed `wecc_estimate`).
-- Industrial/agricultural shape.
+- Industrial/agricultural shape beyond assumed operating schedules
+  (agriculture is flat), or their county mix after 2014.
 - Load growth: predicted years inherit the 2018 stock scaling. `Units` and
   `Floorarea` can extrapolate growth (#19), but the sector models don't
   use it, so it must be applied separately.
@@ -113,7 +123,8 @@ one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate 
 - Coverage outside years with NSRDB weather; most exercise has been
   2018–2022 in WECC states. Future years need future weather that NSRDB
   does not have.
-- Large loads (data centers, NERC "large loads"), EV/transportation load,
+- Large loads (data centers, NERC "large loads"), EV/transportation load
+  other than transit,
   behind-the-meter storage.
 - The first lag hours of an estimate.
 
