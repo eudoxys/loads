@@ -4,7 +4,9 @@
 hourly electric load for a year from the `industry` package
 (https://github.com/eudoxys/industry): its county electricity inventory by
 NAICS code (`industry.Inventory`, NREL #97 scaled so that each state's total
-equals the year's EIA-861 industrial retail sales) shaped hour by hour with
+equals the year's EIA-861 industrial retail sales less the share of the
+`public_services` water and wastewater energy billed as industrial, decision
+4d) shaped hour by hour with
 its NAICS load shapes (`industry.LoadShape`: Census QPC operating schedules
 for manufacturing, flat otherwise). NAICS 11 (agriculture, forestry, fishing
 and hunting) goes to `Agricultural` and every other code to `Industrial`, so
@@ -51,18 +53,78 @@ _QPC = {}
 _REFRESHED = set()
 """@private Sources downloaded again in this process (`refresh` downloads each once)"""
 
-def _get(store:dict,source,name:str,year:int,refresh:bool):
+WATER_CATEGORIES = ["water_supply","wastewater"]
+"""`public_services` categories whose industrial-billed share is taken out of
+the EIA-861 industrial sales before the inventory is scaled (decision 4d)"""
+
+DEFAULT_WATER_SHARE = 0.5
+"""Assumed share of water and wastewater electricity that utilities report as
+industrial in EIA-861 (decision 4d; no public source; 0.5 minimizes the
+worst-case error for a share anywhere from 0 to 1)"""
+
+def _get(store:dict,source,name:str,year:int,refresh:bool,key=None,**kwargs):
     """@private Memoized `industry` source; `refresh` downloads it once per process"""
+    key = year if key is None else key
     refresh = refresh and (name,year) not in _REFRESHED
-    if refresh or year not in store:
-        store[year] = source(year,refresh=refresh)
+    if refresh or key not in store:
+        store[key] = source(year,refresh=refresh,**kwargs)
         if refresh:
             _REFRESHED.add((name,year))
-    return store[year]
+    return store[key]
 
-def inventory(year:int,refresh:bool=False) -> pd.DataFrame:
-    """@private County electricity by NAICS code scaled to `year` (cached in memory)"""
-    return _get(_INVENTORY,industry.Inventory,"inventory",year,refresh)
+def water_shares(share:float|dict[str,float]|None) -> pd.Series:
+    """@private Industrial-billed water share by state (`DEFAULT_WATER_SHARE` where not given)"""
+    states = water_energy().index
+    if share is None:
+        share = DEFAULT_WATER_SHARE
+    if isinstance(share,dict):
+        result = pd.Series(DEFAULT_WATER_SHARE,index=states)
+        result.update(pd.Series(share,dtype=float))
+    else:
+        result = pd.Series(float(share),index=states)
+    bad = result[(result < 0) | (result > 1)]
+    if len(bad):
+        raise ValueError(f"water shares {bad.to_dict()} are not between 0 and 1")
+    return result
+
+def water_energy() -> pd.Series:
+    """@private Annual `public_services` water supply and wastewater energy by state (MWh)"""
+    # pylint: disable=import-outside-toplevel
+    from public_services import Annual
+    data = Annual()
+    return data.groupby("ST")[[f"{x}_GWh" for x in WATER_CATEGORIES]].sum().sum(axis=1)*1000
+
+def industrial_sales(year:int,share:float|dict[str,float]|None=None) -> pd.Series:
+    """@private EIA-861 industrial sales by state (MWh) less the industrial-billed
+    `public_services` water and wastewater energy (decision 4d)
+
+    States with no `public_services` data (outside CONUS and DC) are not
+    reduced; a reduction larger than the sales leaves zero (logged).
+    """
+    sales = industry.inventory.state_sales(year).astype(float)
+    water = (water_energy()*water_shares(share)).reindex(sales.index).fillna(0.0)
+    result = sales - water
+    negative = result[result < 0]
+    if len(negative):
+        _logger.warning(f"water deduction exceeds EIA industrial sales in {list(negative.index)}")
+    _logger.debug(f"{year=}: {water.sum():.0f} MWh of water and wastewater taken out "
+        f"of {sales.sum():.0f} MWh of EIA industrial sales")
+    return result.clip(lower=0.0)
+
+def _share_key(share:float|dict[str,float]|None):
+    """@private Hashable form of a water share setting"""
+    if isinstance(share,dict):
+        return tuple(sorted(share.items()))
+    return DEFAULT_WATER_SHARE if share is None else float(share)
+
+def inventory(year:int,refresh:bool=False,share:float|dict[str,float]|None=None) -> pd.DataFrame:
+    """@private County electricity by NAICS code scaled to `year`'s EIA-861
+    industrial sales less the industrial-billed water (cached in memory)"""
+    key = (year,_share_key(share))
+    if key in _INVENTORY and not (refresh and ("inventory",year) not in _REFRESHED):
+        return _INVENTORY[key]
+    return _get(_INVENTORY,industry.Inventory,"inventory",year,refresh,key=key,
+        sales=industrial_sales(year,share))
 
 def qpc(year:int,refresh:bool=False) -> pd.DataFrame:
     """@private Census QPC table for `year` (cached in memory)"""
@@ -97,6 +159,7 @@ def electric_load(
     year:int,
     agricultural:bool,
     refresh:bool=False,
+    share:float|dict[str,float]|None=None,
     ) -> tuple[pd.Series,pd.Series]:
     """@private Hourly electric load (MW) of a county's industrial or agricultural NAICS codes
 
@@ -109,7 +172,7 @@ def electric_load(
     """
     fips,tzoffset = county(state,name)
     index = hours(year)
-    table = inventory(year,refresh=refresh)
+    table = inventory(year,refresh=refresh,share=share)
     try:
         rows = table.loc[fips,"elec_MWh"]
     except KeyError:
@@ -144,7 +207,7 @@ TABLE_COLUMNS = ["elec_baseload_MW","elec_total_MW","nonelec_baseload_MW","nonel
 """Columns of `county_table()`"""
 
 def county_table(year:int,agricultural:bool,state:str|None=None,
-        refresh:bool=False) -> pd.DataFrame:
+        refresh:bool=False,share:float|dict[str,float]|None=None) -> pd.DataFrame:
     """@private Average load (MW) of every county, without DG
 
     Returns
@@ -159,7 +222,7 @@ def county_table(year:int,agricultural:bool,state:str|None=None,
     # pylint: disable=import-outside-toplevel
     from loads.industry import Industry
     from loads.agriculture import Agriculture
-    table = inventory(year,refresh=refresh)["elec_MWh"].reset_index()
+    table = inventory(year,refresh=refresh,share=share)["elec_MWh"].reset_index()
     table = table[table["naics"].astype(str).str.startswith("11") == agricultural]
     elec = table.groupby("fips")["elec_MWh"].sum() / len(hours(year))
     counties = Counties().set_index("FIPS")[["ST","COUNTY"]]
@@ -187,6 +250,7 @@ def county_load(
     year:int,
     agricultural:bool,
     refresh:bool=False,
+    share:float|dict[str,float]|None=None,
     ) -> pd.DataFrame:
     """@private Sector frame (`COLUMNS`) of a county, without DG
 
@@ -195,7 +259,7 @@ def county_load(
     average load times the electric shape (flat where the county has no
     electric load); cooling, heating and DG are zero.
     """
-    elec,_ = electric_load(state,name,year,agricultural,refresh=refresh)
+    elec,_ = electric_load(state,name,year,agricultural,refresh=refresh,share=share)
     mean = elec.mean()
     shape = elec / mean if mean > 0 else pd.Series(1.0,index=elec.index)
     nonelec = nonelec_average(state,name,agricultural) * shape

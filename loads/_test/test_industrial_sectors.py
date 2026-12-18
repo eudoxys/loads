@@ -37,12 +37,28 @@ ENERGY = {"1111":8760.0*2,"112120":8760.0,"331110":8760.0*30,"212221":8760.0*7}
 NONELEC_MW = {"industry":50.0,"agriculture":4.0}
 """Synthetic NREL average non-electric load of the legacy modules (MW)"""
 
+SALES_MWH = 1e8
+"""Synthetic CA EIA-861 industrial sales after the default water deduction"""
+
+def _water_mwh() -> float:
+    """CA `public_services` water supply and wastewater energy (MWh)"""
+    return float(industry_load.water_energy()["CA"])
+
+def _fake_state_sales(year): # pylint: disable=unused-argument
+    """EIA industrial sales such that the default deduction leaves `SALES_MWH` in CA"""
+    return pd.Series({"CA":SALES_MWH+industry_load.DEFAULT_WATER_SHARE*_water_mwh(),"NV":5e6})
+
 class _FakeInventory(pd.DataFrame):
-    """`industry.Inventory` with the synthetic county energy"""
+    """`industry.Inventory` with the synthetic county energy, scaled by the CA
+    sales it is given over `SALES_MWH`"""
     calls = []
-    def __init__(self,year,*,refresh=False): # pylint: disable=unused-argument
+    sales = []
+    def __init__(self,year,*,sales=None,refresh=False): # pylint: disable=unused-argument
         _FakeInventory.calls.append(year)
-        data = pd.DataFrame({"fips":FIPS,"naics":list(ENERGY),"elec_MWh":list(ENERGY.values())})
+        _FakeInventory.sales.append(sales)
+        factor = 1.0 if sales is None else sales["CA"]/SALES_MWH
+        data = pd.DataFrame({"fips":FIPS,"naics":list(ENERGY),
+            "elec_MWh":[x*factor for x in ENERGY.values()]})
         data["base_MWh"] = data["elec_MWh"]
         super().__init__(data.set_index(["fips","naics"]).sort_index())
 
@@ -68,6 +84,7 @@ def sources(tmp_path,monkeypatch):
     monkeypatch.setattr(cache_module,"DEPRECATED_ARCHIVES",[])
     monkeypatch.setattr(industry,"Inventory",_FakeInventory)
     monkeypatch.setattr(industry,"QPC",_FakeQPC)
+    monkeypatch.setattr(industry.inventory,"state_sales",_fake_state_sales)
     monkeypatch.setattr(industry_load,"_INVENTORY",{})
     monkeypatch.setattr(industry_load,"_QPC",{})
     monkeypatch.setattr(industry_load,"_REFRESHED",set())
@@ -76,6 +93,7 @@ def sources(tmp_path,monkeypatch):
     monkeypatch.setattr(dgen,"DG",_FakeDG)
     _FakeDG.calls = []
     _FakeInventory.calls = []
+    _FakeInventory.sales = []
     return cachedir
 
 def test_columns_and_index(sources): # pylint: disable=unused-argument
@@ -238,3 +256,34 @@ def test_cli_tables(sources): # pylint: disable=unused-argument
     pd.testing.assert_frame_equal(_getdata(args),Agricultural.table(STATE).round(3))
     args.county = COUNTY
     assert len(_getdata(args)) == 8760
+
+def test_water_deduction(sources): # pylint: disable=unused-argument
+    """The industrial-billed water share comes out of the EIA industrial sales
+    before scaling (decision 4d), and `public_services` is not changed"""
+    Industrial(STATE,COUNTY,dgen=False)
+    sales = _FakeInventory.sales[-1]
+    assert sales["CA"] == pytest.approx(SALES_MWH)
+    assert sales["NV"] == pytest.approx(5e6-0.5*float(industry_load.water_energy()["NV"]))
+    reduced = industry_load.industrial_sales(2018,share=1.0)
+    assert reduced["CA"] == pytest.approx(SALES_MWH-0.5*_water_mwh())
+    assert industry_load.industrial_sales(2018,share={"CA":0.0})["CA"] == \
+        pytest.approx(SALES_MWH+0.5*_water_mwh())
+    with pytest.raises(ValueError,match="between 0 and 1"):
+        industry_load.water_shares(1.5)
+
+def test_water_share_setting(sources,monkeypatch): # pylint: disable=unused-argument
+    """`WATER_SHARE` changes the scaled load, is not cached, and leaves the default cache alone"""
+    default = Industrial(STATE,COUNTY,dgen=False)["elec_total_MW"].sum()
+    monkeypatch.setattr(Industrial,"WATER_SHARE",0.0)
+    none = Industrial(STATE,COUNTY,dgen=False)["elec_total_MW"].sum()
+    factor = (SALES_MWH+0.5*_water_mwh())/SALES_MWH
+    assert none == pytest.approx(default*factor,rel=1e-5)
+    farm = Agricultural(STATE,COUNTY,dgen=False)["elec_total_MW"].sum()
+    assert farm == pytest.approx(factor*sum(y for x,y in ENERGY.items() if x.startswith("11")),rel=1e-5)
+    monkeypatch.setattr(Industrial,"WATER_SHARE",None)
+    assert Industrial(STATE,COUNTY,dgen=False)["elec_total_MW"].sum() == pytest.approx(default)
+
+def test_water_deduction_clipped(sources,monkeypatch): # pylint: disable=unused-argument
+    """A deduction larger than the sales leaves zero"""
+    monkeypatch.setattr(industry.inventory,"state_sales",lambda year: pd.Series({"CA":1.0}))
+    assert industry_load.industrial_sales(2018)["CA"] == 0.0

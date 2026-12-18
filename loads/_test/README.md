@@ -133,7 +133,9 @@ archives are disabled, and `dgen.DG` is the synthetic DG of
 `test_sector_dg.py`. It checks the columns and index, that NAICS 11 goes to
 `Agricultural` and every other code to `Industrial` once, the QPC schedule in
 local standard time, the non-electric columns from the deprecated modules,
-the split of the `dgen` industrial DG by energy, that the `other` DG is in
+the deduction of the industrial-billed `public_services` water from the
+EIA industrial sales and the `WATER_SHARE` setting, the split of the
+`dgen` industrial DG by energy, that the `other` DG is in
 neither, that net load is not clipped, cache reads, `refresh`, the
 state-wide and national `table()` and the CLI that prints it, and the
 `DeprecationWarning` of the deprecated modules. It takes a few seconds.

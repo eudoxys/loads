@@ -187,7 +187,7 @@ def test_national_from_archive(real_archive,cls,name):
 def test_total_from_archive(real_archive):
     """`Total` loads from the archive (its own `T_...` file if archived, else the sector files)"""
     data = Total(STATE,COUNTY)
-    assert os.path.exists(_local(real_archive,6,STATE,COUNTY,"T_elec_1h_sectors.csv.gz"))
+    assert os.path.exists(_local(real_archive,7,STATE,COUNTY,"T_elec_1h_sectors.csv.gz"))
     sectors = [f"elec_{x}_MW" for x in Total.SECTORS]
     assert list(data.columns) == sectors + ["elec_total_MW"]
     assert data.index.name == "timestamp"

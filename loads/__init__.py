@@ -117,7 +117,10 @@ How the estimate is produced
     `loads.agricultural.Agricultural`) come from the `industry` package
     (https://www.eudoxys.com/industry): the NLR county inventory of
     electricity by NAICS code, scaled so that each state's total equals the
-    year's EIA-861 industrial retail sales, shaped hourly by NAICS code
+    year's EIA-861 industrial retail sales less the water and wastewater
+    energy that utilities bill as industrial (an assumed half of the
+    `public_services` water, which `Total` already holds; see
+    `loads/README.md`), shaped hourly by NAICS code
     (Census QPC operating schedules for manufacturing, continuous operation
     otherwise). NAICS 11 is agricultural, every other code industrial. Their
     `elec_dg_MW` is the `dgen` industrial small-scale solar, split between

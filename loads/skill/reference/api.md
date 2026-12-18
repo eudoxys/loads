@@ -52,7 +52,7 @@ distributed generation.
   CONUS and DC **[tested]**. The `nonelec_` columns don't change
   (`nonelec_transportation_MW` is 0).
 - Not calibrated to EIA or any reported total.
-- Cached as `loads/6/{state}/{county}/T_{fuel}_1h_sectors.csv.gz`; built
+- Cached as `loads/7/{state}/{county}/T_{fuel}_1h_sectors.csv.gz`; built
   from the cached `Residential`, `Commercial`, `Industrial` and
   `Agricultural` frames and `public_services` (package data).
 
@@ -121,7 +121,8 @@ Agricultural(state: str, county: str, *, year: int = None, dgen: bool = None, re
 Hourly county load of `year` (default `YEAR = 2018`; 8784 rows in leap
 years) from the `industry` package (`DESIGN.md` decision 4b): the NLR #97
 county electricity by NAICS code scaled so each state's total equals that
-year's EIA-861 industrial retail sales (`industry.Inventory`), times the
+year's EIA-861 industrial retail sales less the industrial-billed water
+(`industry.Inventory`), times the
 NAICS shape (`industry.LoadShape`: Census QPC operating schedule for
 manufacturing, flat otherwise) rotated onto UTC hours. NAICS 11 is
 `Agricultural`, every other code `Industrial` **[tested]**.
@@ -145,7 +146,13 @@ manufacturing, flat otherwise) rotated onto UTC hours. NAICS 11 is
   `nonelec_total_MW`, indexed by `county` (by `state, county` without
   `state`) **[tested]**. The CLI prints it for `-D industrial` or
   `-D agricultural` without `-C` **[tested]**.
-- Cached without DG as `loads/1/{state}/{county}/{I|A}_{year}.csv.gz`.
+- Cached without DG as `loads/2/{state}/{county}/{I|A}_{year}.csv.gz`.
+- The EIA industrial sales are first reduced by `Industrial.WATER_SHARE`
+  (default `None` = 0.5, an assumption) × the state's `public_services`
+  water supply + wastewater energy, so the water that utilities bill as
+  industrial isn't counted again in `Total` (decision 4d) **[tested]**. A
+  float or `{state: share}` dict overrides it (and the result is not
+  cached). `public_services` is not changed.
 
 Fetches: `data.nlr.gov` (#97 inventory), EIA-861 annual sales, Census QPC
 (manufacturing only), the deprecated modules' #97 files; with `dgen`, EIA

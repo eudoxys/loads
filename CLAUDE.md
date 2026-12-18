@@ -208,6 +208,11 @@ make docs                           # pdoc → ./docs (creates its own .venv)
   `eudoxys/industry` package and `loads.industry` this module (the same
   shadowing as `dgen` when `loads/` is on `sys.path`). Removing them is a
   separate PR.
+- `Industrial`/`Agricultural` scale to EIA industrial sales less
+  `WATER_SHARE` (0.5, an assumption) × the state's `public_services` water
+  and wastewater energy, so the share that utilities bill as industrial
+  isn't counted twice in `Total` (decision 4d; numbers and options in
+  `loads/README.md`). The `industry` catalog still scales to the full sales.
 - `Industrial`/`Agricultural` net load is not clipped and can be negative
   at midday where the industrial DG is large (decision 10d). `Estimator`
   trains without the `public_services` loads that `Total` adds (decision

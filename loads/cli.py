@@ -62,9 +62,9 @@ outputs the following (first rows)
 
              elec_baseload_MW  elec_total_MW  nonelec_baseload_MW  nonelec_total_MW
     county
-    Alameda           170.102        170.102              478.039           478.039
-    Alpine              0.010          0.010                0.036             0.036
-    Amador             12.152         12.152               53.321            53.321
+    Alameda           153.957        153.957              478.039           478.039
+    Alpine              0.009          0.009                0.036             0.036
+    Amador             10.998         10.998               53.321            53.321
 
 To plot the Alameda County CA 2018 electric loads by sector, the command
 

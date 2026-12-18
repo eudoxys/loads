@@ -36,7 +36,9 @@ one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate 
    off). Public buildings in that floor area are left to `public_services`.
 3. **Industry and agriculture.** The `industry` package's county
    electricity by NAICS code (NLR submission #97, scaled so each state's
-   total equals the year's EIA-861 industrial retail sales) times its NAICS
+   total equals the year's EIA-861 industrial retail sales less 0.5 × the
+   state's `public_services` water and wastewater, the share assumed to
+   be billed as industrial; decision 4d) times its NAICS
    shape: Census QPC operating schedules for manufacturing, flat for
    agriculture, mining and the rest. NAICS 11 is agricultural. Not
    weather-driven. Non-electric load is the unscaled 2014 #97 energy of the

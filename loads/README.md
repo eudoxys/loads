@@ -1,0 +1,179 @@
+# Modeling notes
+
+Findings and modeling choices behind the `loads` sector models that are too
+long for a docstring. The docstrings say what the code does; `DESIGN.md`
+holds the numbered decisions. This file explains why, with the numbers
+that support it. Figures are for 2018 unless stated.
+
+## Water and Wastewater Loads
+
+### The problem
+
+Water supply and wastewater treatment (NAICS 2213) enter `Total` twice
+unless something is done about it.
+
+- `public_services` supplies the load of water supply and wastewater
+  (EPRI/WRF national totals allocated by population served). `Total` adds it
+  to the commercial sector, as EIA's sector definitions place it (DESIGN
+  decision 3c).
+- `Industrial` and `Agricultural` scale the NREL #97 inventory so that each
+  state's total equals its EIA-861 industrial retail sales. Utilities report
+  some water and wastewater accounts as industrial, by rate class, so those
+  sales include part of the same energy.
+- The inventory has no NAICS 2213 rows. The industrial-billed water energy
+  is not at any water plant: the state scaling spreads it over every
+  industrial and agricultural NAICS code in proportion to their energy.
+
+No public source gives the industrial-billed share: EIA-861 reports sales by
+customer class, not by customer NAICS code.
+
+### How large it can be
+
+The `public_services` water supply and wastewater energy, compared with
+EIA-861 industrial sales:
+
+| State | Water and wastewater (GWh) | EIA industrial sales (GWh) | Water / industrial | Worst-case error with share 0.5 |
+|---|---:|---:|---:|---:|
+| CA | 9,413 | 49,588 | 19.0% | ±9.5% |
+| AZ | 1,952 | 13,994 | 13.9% | ±7.0% |
+| UT | 965 | 9,393 | 10.3% | ±5.1% |
+| CO | 1,433 | 16,047 | 8.9% | ±4.5% |
+| NV | 841 | 12,198 | 6.9% | ±3.4% |
+| OR | 954 | 13,899 | 6.9% | ±3.4% |
+| WA | 1,563 | 25,263 | 6.2% | ±3.1% |
+| NM | 465 | 8,187 | 5.7% | ±2.8% |
+| SD | 156 | 2,935 | 5.3% | ±2.7% |
+| MT | 237 | 4,720 | 5.0% | ±2.5% |
+| ID | 421 | 8,889 | 4.7% | ±2.4% |
+| TX | 5,823 | 123,439 | 4.7% | ±2.4% |
+| WY | 155 | 10,359 | 1.5% | ±0.7% |
+| CONUS and DC | 69,400 | 995,728 | 7.0% | ±3.5% |
+
+Across states the water energy is 1.5% (WY) to 38% (DC) of industrial
+sales, median 6.0%. Water supply and wastewater are 27% of all
+`public_services` energy (69.4 of 255.7 TWh).
+
+### Options considered
+
+| Option | Where the error of the unknown share falls | Assessment |
+|---|---|---|
+| Leave both | `Industrial`, `Agricultural` | Counts the industrial-billed share twice, at the wrong places and with the wrong shape. |
+| Reduce the `public_services` water by the share | `public_services` | An error of up to ±50% of water and wastewater, which are 27% of `public_services`: large compared with that package's load. |
+| Drop water from `public_services` | `public_services` | Loses the copy with the better location and shape and keeps the misplaced one. |
+| Take the share out of the EIA industrial sales before scaling | `Industrial`, `Agricultural` | **Chosen.** The error falls on the larger loads, and the duplicate leaves where it entered. |
+
+### What the code does (DESIGN decision 4d)
+
+Before `industry.Inventory` scales the inventory, each state's EIA-861
+industrial sales are reduced by `WATER_SHARE` times its `public_services`
+water supply and wastewater energy (`loads._industry_load.industrial_sales`).
+The scaling then makes each state's `Industrial` + `Agricultural` electricity
+equal the reduced sales. `public_services` is not changed.
+
+- `Industrial.WATER_SHARE` (inherited by `Agricultural`) is `None` by
+  default, which uses `DEFAULT_WATER_SHARE = 0.5`. It can be a float for
+  every state or a `{state: share}` dict where local data exist (other
+  states keep 0.5). Any setting other than `None` is not cached.
+- 0.5 is an assumption, not a measurement. With the true share anywhere
+  from 0 to 1 it minimizes the worst-case error, which is then half the
+  state's water energy and falls entirely on `Industrial` and
+  `Agricultural` (last column of the table).
+- Retail conveyance pumping (1.2 TWh, CVP project use in CA) is left out of
+  the deduction, and wholesale conveyance pumping is not in retail sales at
+  all.
+- States that `public_services` does not cover (outside CONUS and DC) are
+  not reduced. A deduction larger than the sales would leave zero and is
+  logged; none does at any share up to 1.
+- Alameda CA, 2018: CA industrial sales drop from 49,588 to 44,881 GWh, and
+  Alameda's industrial electricity from 1,490.1 to 1,348.7 GWh (agricultural
+  from 23.4 to 21.1 GWh).
+
+### Remaining work
+
+- The `industry` catalog scales to the same EIA industrial sales without
+  water rows, so its facility energy has the same inflation.
+- Check the share where state data exist: compare `Industrial` +
+  `Agricultural` + `public_services` water with EIA-861 industrial +
+  commercial sales by state. CA matters most (19% of its industrial sales).
+
+## Industrial and Agricultural Loads
+
+`Industrial` and `Agricultural` (DESIGN decisions 4, 4b, 4c) replace the
+flat 2014 energy of the deprecated `Industry` and `Agriculture`.
+
+- **Energy.** `industry.Inventory`: NREL #97 county electricity by NAICS
+  code (2014), scaled so each state's total equals the year's EIA-861
+  industrial sales less the industrial-billed water (above). The county and
+  NAICS mix stays the 2014 one. NAICS 11 goes to `Agricultural`, every other
+  inventory code to `Industrial`. That includes codes the `industry` catalog
+  leaves out, such as construction, so the state total matches EIA.
+- **Shape.** `industry.LoadShape` by NAICS code: Census QPC operating
+  schedules for manufacturing (`BASELOAD = 0.35` off shift, operation from
+  06:00 local standard time, both assumptions), flat for agriculture,
+  mining and the rest. The shapes are in local standard time and are
+  rotated onto the UTC hours of the year, so the first local hours of the
+  next year fall at the start of the year. No shape responds to weather,
+  and irrigation pumping has no summer peak.
+- **Non-electric load.** `industry` has electricity only, so `nonelec_*` is
+  the unscaled 2014 NREL #97 non-electric energy of the deprecated modules,
+  shaped like the electric load.
+- **Catalog.** The facility `industry.Catalog` is not used. At county level
+  its rows and unallocated energy add up to the same inventory, and it
+  needs the national EPA FRS downloads (2.7 GB unzipped).
+- **State tables.** `Industrial.table(state)` and `Agricultural.table(state)`
+  give the average MW of every county without DG. The CLI prints them for
+  `loads print -S=ST -D=industrial` without `-C`.
+
+Alameda CA, 2018 (GWh): industrial 1,348.7 (the flat 2014 energy was
+1,928.7), agricultural 21.1 (30.2).
+
+## Industrial Distributed Generation
+
+Issue #82 (DESIGN decision 10d): `dgen` reports small-scale solar for the
+residential, commercial, industrial and `other` sectors. `Residential` and
+`Commercial` carry their own sector's DG.
+
+- **Industrial DG** is split between `Industrial` and `Agricultural` by
+  their share of the county's annual electricity (`Industrial.share()`).
+  EIA reports agricultural accounts as commercial or industrial depending
+  on the utility, and `dgen` has no agricultural sector. Alameda CA, 2018:
+  87.1 GWh to `Industrial` and 1.4 GWh to `Agricultural`, the 88.5 GWh of
+  `dgen` industrial DG.
+- **Other DG**, the EIA small-scale solar reported in no sector, goes to no
+  sector frame. It is only in the all-sector `elec_dg_MW` of `DG.merge`, the
+  CLI `-G` and `loads.skill`. It is zero in the WECC states.
+- **Net load is not clipped.** The industrial and agricultural loads are
+  flat or nearly flat, so where the DG is large compared with them,
+  midday `elec_net_MW` is negative. These hours are reported (logged at
+  DEBUG), as `CalibrateHourly` reports negative net load (decision 12d).
+
+## Public-Service Loads in Total
+
+`Total` adds the `public_services` load of the county (DESIGN decision 3c,
+`public_services` decision 12): transit to `elec_transportation_MW`, every
+other category to `elec_commercial_MW`.
+
+- Alameda CA, 2018: 2,327.7 GWh in commercial and 160.2 GWh of transit.
+- The wholesale water conveyance pumping (State Water Project, Central
+  Arizona Project, Colorado River Aqueduct) is included because it is in
+  balancing-authority demand. It is not in EIA-861 retail sales, so the
+  commercial load of the few counties with those pumping plants exceeds
+  what retail sales show.
+- Counties outside CONUS and DC get no public-service load.
+- `public_services` has no non-electric load.
+
+## Total and Estimator
+
+`Estimator` trains on the sector loads without the `public_services` loads
+that `Total` adds, so its `elec_total_MW` differs from `Total`'s by that
+load (Alameda CA: 2,487.9 GWh in 2018). Adding them to `Estimator` training
+is on `TODO.md`.
+
+## Deprecated Modules
+
+`loads/industry.py` (`Industry`) and `loads/agriculture.py`
+(`Agriculture`) are deprecated and kept in place. They issue a
+`DeprecationWarning` on construction. Package code uses them only for the
+non-electric columns of `Industrial`/`Agricultural` and for the deprecated
+`Total.INDUSTRY_LOADSHAPE`/`AGRICULTURE_LOADSHAPE`. Removing them is a
+separate PR, once a non-electric source replaces them.

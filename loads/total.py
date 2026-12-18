@@ -53,10 +53,10 @@ which outputs
 
     elec_residential_MW        3552.7
     elec_commercial_MW         8445.8
-    elec_industrial_MW         1490.1
-    elec_agricultural_MW         23.4
+    elec_industrial_MW         1348.7
+    elec_agricultural_MW         21.1
     elec_transportation_MW      160.2
-    elec_total_MW             13672.2
+    elec_total_MW             13528.5
     dtype: float64
 
 The commercial column includes 2327.7 GWh and the transportation column
@@ -200,7 +200,7 @@ class Total(pd.DataFrame):
         # identify location of cached results
         if self.CACHEDIR:
             Cache.CACHEDIR = self.CACHEDIR
-        cache = Cache(package="loads",version=6,path=[state,county,f"T_{fuel}_1h_sectors.csv.gz"])
+        cache = Cache(package="loads",version=7,path=[state,county,f"T_{fuel}_1h_sectors.csv.gz"])
 
         # load from cache
         data = None

@@ -5,7 +5,8 @@ the [`industry`](https://www.eudoxys.com/industry) package: the county's
 electricity by NAICS code (`industry.Inventory`, the [NREL US County-Level
 Industrial Energy Use](https://data.nrel.gov/submissions/97) inventory scaled
 so that each state's total equals the year's EIA-861 industrial retail
-sales), shaped hour by hour with the NAICS load shapes of `industry.LoadShape`
+sales less the water and wastewater energy reported as industrial, see
+below), shaped hour by hour with the NAICS load shapes of `industry.LoadShape`
 (Census QPC operating schedules for manufacturing, continuous operation
 otherwise). NAICS 11 (agriculture, forestry, fishing and hunting) is left
 out; `loads.agricultural.Agricultural` reports it, so `loads.total.Total`
@@ -30,9 +31,9 @@ which outputs (noon to 2 pm PDT on a Monday)
 
                                elec_total_MW  elec_dg_MW  elec_net_MW
     timestamp
-    2018-07-02 19:00:00+00:00       258.0584    -33.6234     224.4350
-    2018-07-02 20:00:00+00:00       258.0584    -33.9767     224.0817
-    2018-07-02 21:00:00+00:00       258.0375    -32.4377     225.5998
+    2018-07-02 19:00:00+00:00       233.5651    -33.6234     199.9417
+    2018-07-02 20:00:00+00:00       233.5651    -33.9767     199.5884
+    2018-07-02 21:00:00+00:00       233.5462    -32.4378     201.1084
 
 Get its 2018 electric energy (GWh):
 
@@ -40,9 +41,9 @@ Get its 2018 electric energy (GWh):
 
 which outputs
 
-    elec_total_MW    1490.1
+    elec_total_MW    1348.7
     elec_dg_MW        -87.1
-    elec_net_MW      1403.0
+    elec_net_MW      1261.5
     dtype: float64
 
 The `dgen` industrial DG of Alameda County in 2018 is 88.5 GWh; the other
@@ -57,9 +58,9 @@ which outputs
 
              elec_baseload_MW  elec_total_MW  nonelec_baseload_MW  nonelec_total_MW
     county
-    Alameda           170.102        170.102              478.039           478.039
-    Alpine              0.010          0.010                0.036             0.036
-    Amador             12.152         12.152               53.321            53.321
+    Alameda           153.957        153.957              478.039           478.039
+    Alpine              0.009          0.009                0.036             0.036
+    Amador             10.998         10.998               53.321            53.321
 
 `Industrial.table()` without a state gives every county of every state,
 indexed by `state` and `county`. The table has no DG.
@@ -96,8 +97,15 @@ Caveats
     supplies them and `loads.total.Total` folds them into the commercial
     sector. Utilities report some water and wastewater accounts as
     industrial in EIA-861 retail sales, by rate class, and the state scaling
-    spreads that share over the industrial NAICS codes, so it may be
-    counted twice in `Total`.
+    would spread that share over the industrial NAICS codes, so it would be
+    counted twice in `Total`. To avoid this, `WATER_SHARE` (default 0.5, an
+    assumption) times the state's `public_services` water supply and
+    wastewater energy is taken out of its EIA industrial sales before the
+    scaling (DESIGN decision 4d). The error of an assumed share falls on
+    `Industrial` and `Agricultural`, the larger loads, and not on
+    `public_services`; at most it is half the state's water energy, which is
+    about 3% of the median state's industrial sales (9.5% in CA). See
+    `loads/README.md`.
 
 References
 ----------
@@ -153,6 +161,15 @@ class Industrial(pd.DataFrame):
     YEAR = 2018
     """Default year"""
 
+    WATER_SHARE = None
+    """Share of the `public_services` water supply and wastewater energy that
+    utilities report as industrial in EIA-861, taken out of each state's EIA
+    industrial sales before the inventory is scaled (DESIGN decision 4d): a
+    float for every state, a `{state: share}` dict (other states get the
+    default), or `None` for the default
+    `loads._industry_load.DEFAULT_WATER_SHARE` (0.5, an assumption). With any
+    setting other than `None` the hourly load is not cached."""
+
     def __init__(self,
         state:str,
         county:str,
@@ -188,7 +205,7 @@ class Industrial(pd.DataFrame):
         Description
         -----------
 
-        The load without DG is cached in `loads/1/ST/COUNTY/{code}_{year}.csv.gz`
+        The load without DG is cached in `loads/2/ST/COUNTY/{code}_{year}.csv.gz`
         (`I` industrial, `A` agricultural). With `dgen` the DG is applied
         after the cache is read: `elec_dg_MW` is the `industrial` DG of
         `dgen.DG(state,county,year)` times the sector's share of the
@@ -211,10 +228,14 @@ class Industrial(pd.DataFrame):
 
     @classmethod
     def _gross(cls,state:str,county:str,year:int,refresh:bool=False) -> pd.DataFrame:
-        """@private Cached load without DG"""
+        """@private Cached load without DG (not cached unless `WATER_SHARE` is `None`)"""
+        if cls.WATER_SHARE is not None:
+            _logger.debug(f"{cls.WATER_SHARE=}: {state=} {county=} {year=} not cached")
+            return county_load(state,county,year,cls.AGRICULTURAL,refresh=refresh,
+                share=cls.WATER_SHARE)
         if cls.CACHEDIR:
             Cache.CACHEDIR = cls.CACHEDIR
-        cache = Cache(package="loads",version=1,path=[state,county,f"{cls.CODE}_{year}.csv.gz"])
+        cache = Cache(package="loads",version=2,path=[state,county,f"{cls.CODE}_{year}.csv.gz"])
         data = None
         if not refresh and cache.download():
             try:
@@ -263,7 +284,7 @@ class Industrial(pd.DataFrame):
         if state is not None:
             assert state in States()["ST"].values, f"{state=} is not valid"
         return county_table(cls.YEAR if year is None else year,cls.AGRICULTURAL,
-            state=state,refresh=refresh)
+            state=state,refresh=refresh,share=cls.WATER_SHARE)
 
     @classmethod
     def share(cls,state:str,county:str,year:int=None) -> float:
