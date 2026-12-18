@@ -193,12 +193,14 @@ class Total(pd.DataFrame):
         refresh:bool=False,
         ) -> pd.DataFrame:
         """Build the sector columns and their sum"""
-        residential = Residential(state,county,refresh=refresh)
+        # Total uses the gross sector loads only, so the sector DG (issue
+        # #76) is not needed
+        residential = Residential(state,county,dgen=False,refresh=refresh)
         data = pd.DataFrame(
             data={f"{fuel}_residential_MW":residential[f"{fuel}_total_MW"]},
             index=residential.index,
             )
-        data[f"{fuel}_commercial_MW"] = Commercial(state,county,refresh=refresh)[f"{fuel}_total_MW"]
+        data[f"{fuel}_commercial_MW"] = Commercial(state,county,dgen=False,refresh=refresh)[f"{fuel}_total_MW"]
 
         # make flat loadshape for industry and agriculture
         loadshape = pd.DataFrame(data=np.ones(len(data)),index=data.index)

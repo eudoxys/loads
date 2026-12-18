@@ -91,6 +91,11 @@ def archive(tmp_path,monkeypatch):
     # the national floor area table; these tests check the cached file only
     monkeypatch.setattr(Commercial,"UNMATCHED",False)
 
+    # the sector DG of `dgen` (#76) is applied after the cache is read and
+    # needs EIA and weather data; these tests check the cached file only
+    monkeypatch.setattr(Residential,"DGEN",False)
+    monkeypatch.setattr(Commercial,"DGEN",False)
+
     return cachedir,expected
 
 @pytest.mark.parametrize("cls,name,version",[

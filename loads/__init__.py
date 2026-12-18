@@ -105,6 +105,14 @@ How the estimate is produced
     allocated by their floor area and shaped like the county's ComStock
     load.
 
+  - Residential and commercial `elec_total_MW` are gross of on-site PV, as
+    in ResStock and ComStock. Their `elec_dg_MW` is the sector's EIA-861M
+    small-scale solar allocated to the county and shaped hourly with
+    PVWatts by the `dgen` package (https://www.eudoxys.com/dgen) in place
+    of the ResStock/ComStock PV, so `elec_net_MW` is on the same basis as
+    EIA-861 retail sales, which are net of behind-the-meter generation
+    (issue #76). Exports to the grid are not modeled.
+
   - Industrial and agricultural load spread each county's annual energy from
     NLR county inventories evenly over the year (a flat load shape).
 
@@ -152,6 +160,10 @@ What is not promised
 
   - The first few hours of an estimate are NaN (see `loads.estimator`).
 
+  - Distributed generation is small-scale solar only. Exports of
+    behind-the-meter generation to the grid are not modeled, and the
+    industrial share of EIA small-scale solar is not put into `Industry`.
+
 Load data
 ---------
 
@@ -171,7 +183,10 @@ Load data frames generally contain any of the following, indexed by date/time:
     heating loads.
 
   - `elec_dg_MW`: distributed generation, i.e., negative loads from sources
-    such as rooftop photovoltaics.
+    such as rooftop photovoltaics. In `Residential` and `Commercial` it is
+    the county's EIA-861M small-scale solar of the sector from the `dgen`
+    package unless `dgen=False`, which keeps the ResStock/ComStock PV
+    (issue #76).
 
   - `elec_net_MW`: net load, i.e., total including distributed generation.
 

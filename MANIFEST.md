@@ -37,12 +37,13 @@ Update this file in the same PR that adds, moves, or deletes a file.
 | `loads/comstock.py` | `COMstock`: raw NREL ComStock 2018 end uses by building type | downloads OEDI S3; archive use tested by `_test/test_archive.py` |
 | `loads/units.py` | `Units`: Census housing units (a `float`) | scales residential |
 | `loads/floorarea.py` | `Floorarea`: OpenEI commercial floor area | scales commercial; tested by `_test/test_floorarea.py` |
-| `loads/residential.py` | `Residential`: ResStock → `elec_*_MW`/`nonelec_*_MW` | cache `R.csv.gz` v1; archive use tested by `_test/test_archive.py` |
-| `loads/commercial.py` | `Commercial`: ComStock → `elec_*_MW`/`nonelec_*_MW`, plus buildings outside ComStock (CBECS, #79) | cache `C.csv.gz` v2 (ComStock only); archive use tested by `_test/test_archive.py`; unmatched load by `_test/test_commercial_unmatched.py` |
+| `loads/residential.py` | `Residential`: ResStock → `elec_*_MW`/`nonelec_*_MW`; `elec_dg_MW` from `eudoxys/dgen` unless `dgen=False` (#76) | cache `R.csv.gz` v1 (stock PV); archive use tested by `_test/test_archive.py`; sector DG by `_test/test_sector_dg.py` |
+| `loads/commercial.py` | `Commercial`: ComStock → `elec_*_MW`/`nonelec_*_MW`, plus buildings outside ComStock (CBECS, #79) | cache `C.csv.gz` v2 (ComStock only, stock PV); archive use tested by `_test/test_archive.py`; unmatched load by `_test/test_commercial_unmatched.py`; `elec_dg_MW` from `eudoxys/dgen` unless `dgen=False` (#76), tested by `_test/test_sector_dg.py` |
 | `loads/industry.py` | `Industry`: NREL county industrial energy, flat shape, without NAICS 11 | 2014 data; NAICS 11 is in `Agriculture` (tested by `_test/test_sector_overlap.py`) |
 | `loads/agriculture.py` | `Agriculture`: NREL county agricultural energy (NAICS 11), flat shape | 2014 data; end-use rows only, subtotal rows left out |
 | `loads/transportation.py` | `Transportation`: stub | raises `NotImplementedError`; `Total` uses 0 |
 | `loads/dgen.py` | `DG` hourly county DG from EIA-861M small-scale PV, `DG.merge`, `SmallScaleSolar`; `compile()` writes a wide county file | downloads EIA via `eia.Form861m`; reads `wecc/county_mwh.csv` and, for `profile="dgen"`, `wecc/county_dg.csv.gz`; used by `DG.merge` and CLI `-G` |
+| `loads/_sector_dg.py` | `replace_dg()` (private): `Residential`/`Commercial` `elec_dg_MW` from the `eudoxys/dgen` sector DG (#76) | imports the `dgen` package, not `loads.dgen`; tested by `_test/test_sector_dg.py` |
 | `loads/_solar_estimator.py` | `SolarEstimator` (private) | not used by `DG` default path |
 | `loads/total.py` | `Total`: 2018 sector loads and their sum, nothing more | cache `T_{fuel}_1h_sectors.csv.gz` v3 |
 | `loads/estimator.py` | `Estimator`, `EstimatorConfig`: TSGAM by `"County ST"` | tested by `_test/test_estimator.py` |
@@ -140,6 +141,7 @@ Maintenance scripts and their curated or generated data. Run from the folder
 | `loads/_test/test_archive.py` | classes download cache files from the cache archive instead of rebuilding | `Residential`/`Commercial` tests fast, offline (`file://` archive); others `network` (real archive, Alameda CA, about 25 MB) |
 | `loads/_test/test_energy.py` | `Energy` with a stubbed `Estimator` | fast, offline |
 | `loads/_test/test_commercial_unmatched.py` | `Commercial` unmatched load: CBECS allocation by `no_match` floor area, shape and totals (#79) | fast, offline (synthetic cache file) |
+| `loads/_test/test_sector_dg.py` | `Residential`/`Commercial` replace the stock PV with the `dgen` sector DG (sign, net load, cache unchanged, `dgen=False`); `Estimator` asks for it only for DG/net `enduse` (#76) | fast, offline (synthetic cache files, stubbed `dgen.DG`) |
 | `loads/_test/test_floorarea.py` | `Floorarea` county selection, including one-row counties (#72) | fast, offline (synthetic cache file) |
 | `loads/_test/test_sector_overlap.py` | `Industry` + `Agriculture` count NAICS 11 energy once | fast, offline (synthetic source files) |
 | `loads/_test/test_estimator.py` | `Estimator` holdout, year handling and sampling | sampling and fold tests offline; the rest network (weather, stock data) |

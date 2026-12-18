@@ -57,8 +57,8 @@ plumbing; drops `year` and `dg`).
 ## Residential / Commercial
 
 ```python
-Residential(state: str, county: str, *, collect=None, refresh=False)
-Commercial(state: str, county: str, *, collect=None, unmatched=None, refresh=False)
+Residential(state: str, county: str, *, collect=None, dgen: bool = None, refresh=False)
+Commercial(state: str, county: str, *, collect=None, unmatched=None, dgen: bool = None, refresh=False)
 ```
 
 2018 hourly sector loads by category (see [data-model.md](data-model.md)).
@@ -74,6 +74,17 @@ not model, allocated by the county's unmatched floor area and spread over
 the electric columns with the county's ComStock shape (non-electric
 columns unchanged). `collect` overrides the end-use → category map
 (`COLLECT`). There is no year argument.
+
+`elec_total_MW` is gross of on-site PV. Unless `dgen=False` (default
+`DGEN = True`), `elec_dg_MW` is not the ResStock/ComStock PV but the
+county's EIA-861M small-scale solar of the sector from the `dgen` package
+(`dgen.DG(state, county, 2018)["elec_dg_residential_MW"]` or
+`["elec_dg_commercial_MW"]`, ≤ 0; issue #76), applied after the cache is
+read, and `elec_net_MW = elec_total_MW − |elec_dg_MW|`. This needs EIA
+access and the county's 2018 weather (archive or NSRDB). `Total` builds its
+sectors with `dgen=False` (it uses gross load only); `Estimator` uses the
+sector DG only when `EstimatorConfig.enduse` is `elec_net_MW` or
+`elec_dg_MW`.
 
 ## RESstock / COMstock
 

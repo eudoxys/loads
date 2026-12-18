@@ -57,7 +57,8 @@ def test_total_sums_sectors_only(monkeypatch, tmp_path):
 
     def stock(value):
         class Stock(pd.DataFrame):
-            def __init__(self, state, county, *, refresh=False):
+            def __init__(self, state, county, *, dgen=None, refresh=False):
+                assert dgen is False  # Total needs no sector DG (#76)
                 super().__init__({"elec_total_MW": value, "nonelec_total_MW": value / 2,
                                   "elec_dg_MW": -1.0}, index=idx)
         return Stock
@@ -114,6 +115,17 @@ def test_sector_models_keyword_only_after_county():
         p = params(cls.__init__)
         assert p["refresh"].kind is inspect.Parameter.KEYWORD_ONLY
         assert "year" not in p  # 2018 only
+
+
+def test_sector_dgen_documented():
+    # api.md: `dgen` is keyword-only and on by default; the sector frames
+    # report the eudoxys/dgen DG of their sector (#76)
+    for cls in (loads.Residential, loads.Commercial):
+        p = params(cls.__init__)
+        assert p["dgen"].kind is inspect.Parameter.KEYWORD_ONLY
+        assert p["dgen"].default is None and cls.DGEN is True
+    from loads._sector_dg import SECTORS
+    assert SECTORS == ["residential", "commercial"]
 
 
 def test_commercial_unmatched_documented():

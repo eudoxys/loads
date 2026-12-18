@@ -31,6 +31,14 @@ which outputs the following
 
     [8760 rows x 10 columns]
 
+The 2018 electric energy (GWh) of the default frame and of the frame with
+the ComStock PV (`dgen=False`) is
+
+    columns          dgen=True  dgen=False
+    elec_total_MW       6118.1      6118.1
+    elec_dg_MW          -150.1         0.0
+    elec_net_MW         5968.0      6118.1
+
 Caveats
 -------
 
@@ -54,6 +62,14 @@ Caveats
    area (public assembly, public order and safety, religious worship) are
    supplied by the `public_services` package and are not included.
    Non-electric loads of the unmatched floor area are not added.
+
+4. ComStock `elec_total` is gross of on-site PV, and ComStock models its own
+   PV, which does not match the small-scale solar EIA reports, while EIA-861
+   retail sales are net of it. Unless `dgen=False`, `elec_dg_MW` is the
+   county's EIA-861M commercial small-scale solar from the `dgen` package
+   instead (see [issue #76](https://github.com/eudoxys/loads/issues/76)),
+   so `elec_net_MW` is comparable with EIA commercial retail sales.
+   `elec_total_MW` stays gross. Behind-the-meter exports are not modeled.
 """
 
 import logging
@@ -64,6 +80,7 @@ import pandas as pd
 from fips import States, Counties, County
 from loads.floorarea import Floorarea
 from loads.comstock import COMstock
+from loads._sector_dg import replace_dg
 from cache import Cache
 
 _logger = logging.getLogger(__file__)
@@ -75,6 +92,12 @@ class Commercial(pd.DataFrame):
     building loads for each commercial building types, aggregated by load
     category, i.e., `baseload`,`cooling`, `heating`, `dg`, and `total` for
     both electric and non-electric loads.  Values are delivered in MW.
+
+    By default (`dgen=True`), `elec_dg_MW` is the county's commercial
+    small-scale solar from the `dgen` package (EIA-861M, $\\leq 0$) in
+    place of the COMstock PV (issue #76). With `dgen=False` it keeps the
+    sign of the COMstock PV data. In both cases `elec_net_MW` is
+    `elec_total_MW` less the magnitude of `elec_dg_MW`.
     """
     COLLECT = {
             "elec_baseload": [
@@ -135,6 +158,9 @@ class Commercial(pd.DataFrame):
     UNMATCHED = True
     """Default of the `unmatched` argument"""
 
+    DGEN = True
+    """Default of the `dgen` argument"""
+
     CENSUS_REGIONS = {
         **{x:"Northeast" for x in ["CT","ME","MA","NH","RI","VT","NJ","NY","PA"]},
         **{x:"Midwest" for x in ["IL","IN","MI","OH","WI","IA","KS","MN","MO","NE","ND","SD"]},
@@ -175,6 +201,7 @@ class Commercial(pd.DataFrame):
         *,
         collect:dict[str,list[str]]=None,
         unmatched:bool=None,
+        dgen:bool=None,
         refresh:bool=False,
         ):
         """Construct building types data frame
@@ -191,6 +218,10 @@ class Commercial(pd.DataFrame):
           - `unmatched`: add the electric load of the non-public buildings
             that have no ComStock building type (default is `UNMATCHED`,
             i.e., `True`; see `unmatched_energy()`)
+
+          - `dgen`: replace the COMstock PV in `elec_dg_MW` with the
+            county's 2018 commercial DG from the `dgen` package (default
+            is `DGEN`, i.e., `True`)
 
           - `refresh`: force cache refresh from source data
 
@@ -211,6 +242,14 @@ class Commercial(pd.DataFrame):
         is added to `elec_baseload_MW` as a flat load. Non-electric columns
         are not changed.
 
+        When `dgen` is `True`, `elec_dg_MW` is then replaced by
+        `dgen.DG(state,county,2018)["elec_dg_commercial_MW"]`: the state's
+        monthly EIA-861M commercial small-scale PV generation allocated to
+        the county and shaped hourly by PVWatts with the county's NSRDB
+        weather (see https://www.eudoxys.com/dgen), and `elec_net_MW` is
+        updated. This DG covers all commercial customers, including the
+        buildings outside ComStock.
+
         With the default `collect`, the result is cached as `C.csv.gz`. When
         the file is not in the local cache, it is downloaded from the `cache`
         package archive (the Eudoxys WECC data archive,
@@ -230,6 +269,15 @@ class Commercial(pd.DataFrame):
           - The cache (`C.csv.gz`) holds the ComStock load only; the
             unmatched load is added after the cache is read, so the cached
             and archived files are the same with either `unmatched` value.
+
+          - The cache also holds the COMstock PV; the `dgen` DG is applied
+            after the cache is read and is cached by `dgen`
+            (`dgen/2/ST/COUNTY/DG_2018.csv.gz`). `refresh=True` does not
+            refresh the `dgen` cache.
+
+          - With `dgen=True`, a county whose 2018 weather is not in the
+            Eudoxys data archive needs NSRDB credentials (see
+            https://www.eudoxys.com/weather).
 
           - The archive holds only the latest version of each file, so an
             archived file is assumed to match this cache version.
@@ -363,6 +411,12 @@ class Commercial(pd.DataFrame):
             unmatched = self.UNMATCHED
         if unmatched:
             data = self._add_unmatched(data,self.unmatched_energy(state,county))
+
+        # replace the COMstock PV with the EIA-based DG (issue #76)
+        if dgen is None:
+            dgen = self.DGEN
+        if dgen:
+            data = replace_dg(data,state,county,"commercial")
 
         # name the date/time index
         data.index.name = "timestamp"

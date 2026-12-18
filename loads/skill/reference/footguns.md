@@ -134,13 +134,18 @@ the tracking issues above or open a new one.
 18. **Two location formats.** `Total`/sector classes: `state=, county=`.
     `Estimator`, `Cluster`, CSV maps: `"County ST"`.
 
-19. **One DG, EIA-based, and only where EIA shares exist.**
-    `loads.dgen.DG` (EIA-861M small-scale solar allocated by county energy
-    share) is the only DG: `Total` and `Estimator` have none, and the
-    ResStock/ComStock rooftop PV is no longer reported by `Total`. `DG`
-    gives **zero with only a warning** for counties outside the 13 WECC
-    states **[tested]**, needs EIA access, and NaN for months EIA has not
-    published. → `county_loads(dg=True)` or `DG.merge`, and report it.
+19. **Two EIA-based DGs that allocate differently.** `Total` and
+    `Estimator` have no DG. `loads.dgen.DG` (EIA-861M small-scale solar,
+    all sectors, allocated by county energy share) is what `DG.merge` and
+    `county_loads(dg=True)` add; it gives **zero with only a warning** for
+    counties outside the 13 WECC states **[tested]**, needs EIA access, and
+    NaN for months EIA has not published. `Residential` and `Commercial`
+    instead report the sector DG of the `dgen` package (the same EIA data,
+    allocated by roof area or housing units/floor area and shaped by
+    PVWatts; #76) unless `dgen=False`, which restores the ResStock/ComStock
+    PV. The two do not add up to each other, and neither covers
+    industrial PV in the sector frames. → use one DG per analysis and say
+    which.
 
 19b. **Load growth (#19) is not in estimates.** `Units` (1%/yr after
     2024; before 2020 only with `backcast=True`) and `Floorarea`

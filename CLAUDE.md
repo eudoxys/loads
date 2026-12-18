@@ -27,8 +27,9 @@ onto network nodes (e.g. WECC240 busses).
 
 Sibling eudoxys packages are core dependencies (installed from GitHub via
 `requirements.txt`): `cache` (local data cache), `fips` (state/county lookups),
-`weather` (NSRDB weather), `eia` (EIA forms 861/861m), `geohash`. The TSGAM
-model comes from `tsgam` (github.com/cvxgrp/tsgam).
+`weather` (NSRDB weather), `eia` (EIA forms 861/861m), `geohash`, `dgen`
+(county sector small-scale solar; `Residential`/`Commercial` `elec_dg_MW`,
+DESIGN decision 10b). The TSGAM model comes from `tsgam` (github.com/cvxgrp/tsgam).
 
 ## Core conventions
 
@@ -183,6 +184,15 @@ make docs                           # pdoc → ./docs (creates its own .venv)
   checked-in `wecc/county_dg*.csv.gz` files are also nonnegative, opposite to
   the `elec_dg_MW` sign convention. The CLI's `-G` merges this DG into the
   `total` dataset. TSGAM training never uses it.
+- Two DGs: `Residential` and `Commercial` report the `eudoxys/dgen` sector
+  DG in `elec_dg_MW` (`dgen=True` default, through `loads/_sector_dg.py`;
+  needs EIA and the county's 2018 weather), while `loads.dgen.DG`
+  allocates the all-sector EIA total by load share; they don't agree
+  county by county (DESIGN open question 9). The `import dgen` in
+  `_sector_dg.py` is the package; when `loads/` itself is on `sys.path`
+  (e.g. `cd loads && pylint *.py`), `loads/dgen.py` shadows it. Tests of
+  `Residential`/`Commercial` that read synthetic cache files must set
+  `DGEN=False` or stub `dgen.DG` (see `_test/test_sector_dg.py`).
 - `Energy` requires a list/tuple `year` (the cache name uses `min(year)`),
   its cache ignores `counties`, and a failing county appends the previous
   county's result.
