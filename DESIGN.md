@@ -331,10 +331,15 @@ they bear on the version 1 contract.
   non-electric columns stay on the unscaled 2014 basis (decision 4c).
 - **Public services.** `Estimator` trains without them, so its
   `elec_total_MW` and `Total`'s differ by the `public_services` load; the
-  wholesale conveyance pumping is outside EIA-861 retail sales; water and
-  wastewater are in commercial though EIA reports part of them as
-  industrial, which `Industrial` (scaled to EIA industrial sales) also
-  holds, so that part may be counted twice.
+  wholesale conveyance pumping is outside EIA-861 retail sales. Water and
+  wastewater are in commercial, as EIA's sector definitions place them
+  (sewage treatment is commercial; industrial is NAICS 11, 21, 23 and
+  31–33, without water utilities, NAICS 2213). Utilities still report some
+  water and wastewater accounts as industrial in EIA-861 retail sales, by
+  rate class. `Industrial` is scaled to those sales and has no NAICS 2213
+  rows, so that share is spread over the industrial NAICS codes and is
+  also in `public_services`: it may be counted twice whichever sector
+  `public_services` uses, and its size is not known.
 - **Assumptions.** WECC240 snapshot bus loads for node splits;
   transportation other than transit not modeled.
 

@@ -91,9 +91,13 @@ Caveats
     sector) is not in any sector frame; it is only in the all-sector
     `elec_dg_MW` of `loads.DG` (`dgen.DG.merge`).
 
-  - Water and wastewater utilities, which EIA reports partly as industrial,
-    are in `public_services` and are folded into the commercial sector by
-    `loads.total.Total`.
+  - Water and wastewater utilities (NAICS 2213) are commercial by EIA's
+    sector definitions and are not in the inventory; `public_services`
+    supplies them and `loads.total.Total` folds them into the commercial
+    sector. Utilities report some water and wastewater accounts as
+    industrial in EIA-861 retail sales, by rate class, and the state scaling
+    spreads that share over the industrial NAICS codes, so it may be
+    counted twice in `Total`.
 
 References
 ----------
