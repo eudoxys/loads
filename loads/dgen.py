@@ -1,4 +1,66 @@
-"""Distributed generation
+"""Distributed generation (legacy, not used by `loads`)
+
+**This module is no longer used by `loads`.** The package uses the county
+DG of `eudoxys/dgen` (https://www.eudoxys.com/dgen) instead: `loads.DG` is
+`dgen.DG`, the CLI `-G` option and `loads.skill` (`county_loads(dg=True)`)
+merge it, and `loads.residential.Residential` and
+`loads.commercial.Commercial` report its residential and commercial
+sectors in `elec_dg_MW` (DESIGN decisions 10b and 10c). This module is kept
+in place, unchanged, so earlier results can be reproduced. Note that inside
+`loads`, `import dgen` is the `eudoxys/dgen` package and
+`from loads.dgen import DG` is this module.
+
+Overwriting the DG of this module with `eudoxys/dgen`
+-------------------------------------------------------
+
+The two use the same EIA-861M state data but allocate it to counties
+differently (load share here; roof area, housing units or floor area in
+`dgen`) and shape it differently (NSRDB GHI or NLR dGen here; PVWatts in
+`dgen`), so their results differ county by county. To replace a DG made by
+this module with the `dgen` DG by hand:
+
+  - In a load frame (e.g., a `DG.merge` result from this module), overwrite
+    `elec_dg_MW` and recompute `elec_net_MW` with
+
+        import dgen
+        data = dgen.DG.merge(data,"CA","Alameda")
+
+    `dgen.DG.merge` reads the years from the frame's index. Add
+    `sector="residential"` (or `"commercial"`, `"industrial"`, `"other"`) to
+    use one sector's DG instead of all sectors.
+
+  - In place of `DG(state,county,date_range)` from this module, use the
+    years and select the hours you need:
+
+        import dgen
+        dg = dgen.DG("CA","Alameda",[2020])[["elec_dg_MW"]].reindex(date_range)
+
+    `dgen.DG` also has `elec_dg_{residential,commercial,industrial,other}_MW`.
+
+  - In place of a county file from `compile()` (one `County ST` column per
+    county, nonnegative MW), build the `dgen` file and change its sign:
+
+        from dgen.dg import compile as dgen_compile
+        data = 0.0 - dgen_compile("WECC",years=[2018,2019,2020,2021,2022])
+        data.to_csv("county_dg_eia.csv.gz",index=True,header=True)
+
+    or, from the command line, `dgen compile -R WECC -Y 2018,2019,2020,2021,2022 -o FILE`
+    (see https://www.eudoxys.com/dgen). `dgen.dg.compile` returns zero or
+    negative MW, so negate it before giving it to
+    `loads.calibrate.CalibrateEnergyPeak`, which expects nonnegative DG.
+    This simulates one weather year per county and year and takes hours
+    for all WECC counties.
+
+  - To overwrite the checked-in `wecc/county_dg.csv.gz` (read by
+    `wecc/wecc_estimate.py`, the calibration test, validation and review
+    notebooks), write the negated `dgen.dg.compile` result to that file in
+    the same layout. This changes curated data that those results depend
+    on, so do it only on purpose and in its own pull request.
+
+  - `Residential` and `Commercial` already use `dgen`; `dgen=False` gives
+    their ResStock/ComStock PV, not the DG of this module.
+
+The rest of this page describes the legacy module.
 
 This module provides the hourly distributed generation (DG) of a county, i.e.,
 the small-scale (behind-the-meter) solar output that is not included in the

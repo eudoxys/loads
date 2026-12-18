@@ -57,7 +57,8 @@ def test_total_sums_sectors_only(monkeypatch, tmp_path):
 
     def stock(value):
         class Stock(pd.DataFrame):
-            def __init__(self, state, county, *, refresh=False):
+            def __init__(self, state, county, *, dgen=None, refresh=False):
+                assert dgen is False  # Total needs no sector DG (#76)
                 super().__init__({"elec_total_MW": value, "nonelec_total_MW": value / 2,
                                   "elec_dg_MW": -1.0}, index=idx)
         return Stock
@@ -114,6 +115,17 @@ def test_sector_models_keyword_only_after_county():
         p = params(cls.__init__)
         assert p["refresh"].kind is inspect.Parameter.KEYWORD_ONLY
         assert "year" not in p  # 2018 only
+
+
+def test_sector_dgen_documented():
+    # api.md: `dgen` is keyword-only and on by default; the sector frames
+    # report the eudoxys/dgen DG of their sector (#76)
+    for cls in (loads.Residential, loads.Commercial):
+        p = params(cls.__init__)
+        assert p["dgen"].kind is inspect.Parameter.KEYWORD_ONLY
+        assert p["dgen"].default is None and cls.DGEN is True
+    from loads._sector_dg import SECTORS
+    assert SECTORS == ["residential", "commercial"]
 
 
 def test_commercial_unmatched_documented():
@@ -492,11 +504,30 @@ def _stub_dg(monkeypatch, tmp_path, state="CA", tot_mwh=1000.0):
     return dgen
 
 
-def test_dg_signature():
+def test_dg_is_eudoxys_dgen():
+    # DESIGN decision 10c: loads.DG, the CLI -G and county_loads(dg=True) use
+    # eudoxys/dgen; loads.dgen is kept but not used
+    import dgen
+    import loads.cli as cli
+    import loads.dgen as legacy
+    assert loads.DG is dgen.DG and cli.DG is dgen.DG and loads.DG is not legacy.DG
     p = params(loads.DG.__init__)
+    assert list(p)[1:4] == ["state", "county", "year"]
+    assert p["year"].default == 2018
+    assert list(loads.DG.COLUMNS) == ["elec_dg_residential_MW", "elec_dg_commercial_MW",
+                                      "elec_dg_industrial_MW", "elec_dg_other_MW", "elec_dg_MW"]
+    assert list(params(loads.DG.merge))[:4] == ["data", "state", "county", "sector"]
+    assert "not used by `loads`" in legacy.__doc__
+
+
+# --- legacy loads.dgen (kept in place, not used by loads; decision 10c) ---------
+
+def test_legacy_dg_signature():
+    import loads.dgen as legacy
+    p = params(legacy.DG.__init__)
     assert list(p)[1:4] == ["state", "county", "date_range"]
     assert p["profile"].default == "weather" and p["source"].default is None
-    assert loads.DG.PROFILES == ["weather", "dgen"]
+    assert legacy.DG.PROFILES == ["weather", "dgen"]
 
 
 def test_dg_data_is_package_data():

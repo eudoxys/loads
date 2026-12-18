@@ -57,16 +57,16 @@ ls.to_csv(df, "out/maricopa_2019_2021.csv.gz")
 ```
 
 Choices to state in the write-up: `total="sum"` vs `"direct"`, `edges`,
-that DG is EIA-based (`loads.dgen.DG`), and that 2018 rows (if any) are the
+that DG is EIA-based (`dgen.DG`, all sectors), and that 2018 rows (if any) are the
 2018 sector loads (`Total`).
 
 Only the total (no sectors) is cheaper: `county_loads(c, years)` fits one
 model instead of two.
 
 DG: `Total` and `Estimator` have none. `dg=True` takes `elec_dg_MW` from
-`loads.dgen.DG` (what `DG.merge` adds), which matches EIA's reported
-small-scale solar each month (WECC states only; needs EIA access and
-NSRDB), and adds `elec_net_MW`. Without `dg=True` there is no DG or net
+`dgen.DG` (`eudoxys/dgen`, all sectors; what `DG.merge` adds), which
+matches EIA's reported small-scale solar each month (needs EIA access and
+the county's weather), and adds `elec_net_MW`. Without `dg=True` there is no DG or net
 column.
 
 Load growth: estimates keep 2020 housing units and 2019 commercial floor
@@ -289,7 +289,7 @@ print(cal.parameters[["scale", "offset_MW", "fraction_above", "fraction_below"]]
 **Balancing-authority reports (EIA-930 and similar).** A BA's reported
 demand is the load it serves, i.e. *net* of behind-the-meter DG, so use
 `basis="elec_net_MW"`. When the DG comes from another source (NSRDB-shaped
-EIA small-scale PV from `loads.dgen.DG` / `DG.merge`, or dGen), keep
+EIA small-scale PV from `dgen.DG` / `DG.merge`, or dGen), keep
 it fixed: leave `elec_dg_MW` out of `columns`, calibrate the net load
 alone, and rebuild the gross load and sectors from it:
 

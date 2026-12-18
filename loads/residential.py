@@ -38,7 +38,7 @@ flowchart LR
             elec_heatingsupplement[heatingsupplement] --> e_heating
             elec_heatingpump[heatingpump] --> e_heating
 
-            pv --> e_dg
+            pv -->|dgen=False| e_dg
 
             e_baseload --> e_total
             e_cooling --> e_total
@@ -57,8 +57,10 @@ flowchart LR
             woodheating --> ne_heating
         end
     end
+    DGEN[("dgen<br/>EIA-861M residential<br/>small-scale PV")] -->|dgen=True| e_dg
 ```
-Figure 1: RESstock to Residential data frame data flow
+Figure 1: RESstock to Residential data frame data flow (by default the
+RESstock PV is replaced by the `dgen` residential DG, see issue #76)
 
 In addition, the loads are scaled by the number of housing units as shown in
 Figure 2. Each building type's per-unit load (W/unit) is weighted by its share
@@ -117,19 +119,27 @@ which outputs the following
 
                                elec_baseload_MW  ...  nonelec_total_MW
     timestamp                                    ...
-    2018-01-01 00:00:00+00:00           45.0850  ...           46.4693
-    2018-01-01 01:00:00+00:00           52.1497  ...           55.4907
-    2018-01-01 02:00:00+00:00           58.1370  ...           66.6151
-    2018-01-01 03:00:00+00:00           55.9089  ...           76.4473
-    2018-01-01 04:00:00+00:00           52.8237  ...           88.7045
+    2018-01-01 00:00:00+00:00          441.3577  ...          481.0362
+    2018-01-01 01:00:00+00:00          514.3441  ...          582.6943
+    2018-01-01 02:00:00+00:00          557.0207  ...          672.8539
+    2018-01-01 03:00:00+00:00          543.5846  ...          777.9780
+    2018-01-01 04:00:00+00:00          523.7445  ...          874.2152
     ...                                     ...  ...               ...
-    2018-12-31 19:00:00+00:00           41.0822  ...           78.7194
-    2018-12-31 20:00:00+00:00           41.3200  ...           65.7889
-    2018-12-31 21:00:00+00:00           39.1495  ...           54.6172
-    2018-12-31 22:00:00+00:00           37.7114  ...           45.9721
-    2018-12-31 23:00:00+00:00           38.2257  ...           39.2178
+    2018-12-31 19:00:00+00:00          393.1549  ...          693.8243
+    2018-12-31 20:00:00+00:00          393.8137  ...          590.2744
+    2018-12-31 21:00:00+00:00          372.5781  ...          489.3604
+    2018-12-31 22:00:00+00:00          359.3770  ...          415.0970
+    2018-12-31 23:00:00+00:00          381.2073  ...          393.9751
 
     [8760 rows x 10 columns]
+
+The 2018 electric energy (GWh) of the default frame and of the frame with
+the ResStock PV (`dgen=False`) is
+
+    columns          dgen=True  dgen=False
+    elec_total_MW       3552.7      3552.7
+    elec_dg_MW          -329.9      -172.9
+    elec_net_MW         3222.8      3379.8
 """
 
 import logging
@@ -139,6 +149,7 @@ import pandas as pd
 from fips import States, Counties
 from loads.units import Units
 from loads.resstock import RESstock
+from loads._sector_dg import replace_dg
 from cache import Cache
 
 _logger = logging.getLogger(__file__)
@@ -152,8 +163,11 @@ class Residential(pd.DataFrame):
     electric and non-electric loads, plus `elec_dg_MW` and `elec_net_MW`.
     Values are delivered in MW.
 
-    The `elec_dg_MW` column keeps the sign of the RESstock PV data, and
-    `elec_net_MW` is `elec_total_MW` less the magnitude of `elec_dg_MW`.
+    By default (`dgen=True`), `elec_dg_MW` is the county's residential
+    small-scale solar from the `dgen` package (EIA-861M, $\\leq 0$) in
+    place of the RESstock PV (issue #76). With `dgen=False` it keeps the
+    sign of the RESstock PV data. In both cases `elec_net_MW` is
+    `elec_total_MW` less the magnitude of `elec_dg_MW`.
     """
     COLLECT = {
             "elec_baseload": [
@@ -236,12 +250,16 @@ class Residential(pd.DataFrame):
     CACHEDIR = None
     """Cache folder"""
 
+    DGEN = True
+    """Default of the `dgen` argument"""
+
     def __init__(self,
         # pylint: disable=too-many-arguments,too-many-positional-arguments
         state:str,
         county:str,
         *,
         collect=None,
+        dgen:bool=None,
         refresh:bool=False,
         ):
         """Construct building types data frame
@@ -255,6 +273,10 @@ class Residential(pd.DataFrame):
 
           - `collect`: specify how RESstock columns are collected (default
             is `COLLECT`)
+
+          - `dgen`: replace the RESstock PV in `elec_dg_MW` with the
+            county's 2018 residential DG from the `dgen` package (default
+            is `DGEN`, i.e., `True`)
 
           - `refresh`: force regeneration of the cached data
 
@@ -271,6 +293,17 @@ class Residential(pd.DataFrame):
         archive has it, and is only built from RESstock data if it does not
         (or if the download fails, e.g., offline).
 
+        RESstock `elec_total` is gross of on-site PV, and RESstock models its
+        own PV adoption, which does not match the small-scale solar EIA
+        reports. EIA-861 retail sales are net of that generation. When
+        `dgen` is `True`, `elec_dg_MW` is replaced, after the cache is read,
+        by `dgen.DG(state,county,2018)["elec_dg_residential_MW"]`: the
+        state's monthly EIA-861M residential small-scale PV generation
+        allocated to the county and shaped hourly by PVWatts with the
+        county's NSRDB weather (see https://www.eudoxys.com/dgen). The
+        other columns are not changed, so `elec_total_MW` stays gross and
+        `elec_net_MW` is comparable with EIA residential retail sales.
+
         Caveats
         -------
 
@@ -283,6 +316,15 @@ class Residential(pd.DataFrame):
 
           - The archive holds only the latest version of each file, so an
             archived file is assumed to match this cache version.
+
+          - The cache (`R.csv.gz`) holds the RESstock PV; the `dgen` DG
+            is applied after the cache is read and is cached by `dgen`
+            (`dgen/2/ST/COUNTY/DG_2018.csv.gz`). `refresh=True` does not
+            refresh the `dgen` cache.
+
+          - With `dgen=True`, a county whose 2018 weather is not in the
+            Eudoxys data archive needs NSRDB credentials (see
+            https://www.eudoxys.com/weather).
         """
 
         # pylint: disable=too-many-locals
@@ -370,6 +412,12 @@ class Residential(pd.DataFrame):
             data.sort_index(inplace=True)
             data = data.round(4)
             data.to_csv(cache.pathname,index=True,header=True)
+
+        # replace the RESstock PV with the EIA-based DG (issue #76)
+        if dgen is None:
+            dgen = self.DGEN
+        if dgen:
+            data = replace_dg(data,state,county,"residential")
 
         super().__init__(data[sorted(data.columns)])
 

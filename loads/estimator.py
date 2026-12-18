@@ -719,11 +719,12 @@ class Estimator(pd.DataFrame):
         assert isinstance(sectors,list), f"{sectors=} must be list of sector names"
         assert len(sectors) > 0, f"{sectors=} must contain at least one sector name"
         sector = sectors[0]
+        dgen = enduse in ("elec_dg_MW","elec_net_MW") # sector DG only when used (issue #76)
         match sector:
             case "residential":
-                data = Residential(state,county)[[enduse]]
+                data = Residential(state,county,dgen=dgen)[[enduse]]
             case "commercial":
-                data = Commercial(state,county)[[enduse]]
+                data = Commercial(state,county,dgen=dgen)[[enduse]]
             case "industrial":
                 data = Industry(state,county).loc[enduse].values[0]
             case "agricultural":

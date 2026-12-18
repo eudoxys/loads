@@ -63,13 +63,15 @@ displays an area plot of `elec_residential_MW`, `elec_commercial_MW`,
 instead.
 
 To print the Alameda County CA 2018 loads by sector with the county's
-distributed generation from EIA-861M small-scale solar (see `loads.dgen`),
+distributed generation from EIA-861M small-scale solar (see
+https://www.eudoxys.com/dgen),
 the command
 
     loads print -S=CA -C=Alameda -G -f=csv
 
 adds `elec_dg_MW` and `elec_net_MW` to the sector loads with
-`loads.dgen.DG.merge` (`loads.total.Total` itself only sums the sectors).
+`dgen.DG.merge`, all sectors (`loads.total.Total` itself only sums the
+sectors).
 The `-G` option only applies to the `total` dataset.
 
 Caveats
@@ -108,7 +110,7 @@ from loads.industry import Industry
 from loads.residential import Residential
 from loads.resstock import RESstock
 from loads.total import Total
-from loads.dgen import DG
+from dgen import DG # eudoxys/dgen, not loads.dgen (DESIGN decision 10c)
 
 E_OK = 0
 """Exit code on success"""
@@ -166,7 +168,7 @@ def main(*args:list[str],**kwargs:dict[str,str]) -> int:
 
         parser.add_argument("-G","--dg",
             action="store_true",
-            help="include county distributed generation (total only, see loads.dgen)")
+            help="include county distributed generation (total only, see eudoxys/dgen)")
 
         parser.add_argument("-o","--output",
             help="set output file name")

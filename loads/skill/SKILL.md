@@ -130,10 +130,13 @@ Facts that follow from the source:
   `keep_actuals` (default) 2018 hours hold the 2018 sector loads. For total
   + sectors in a year other than 2018, call once per column;
   `county_loads` does that and assembles them.
-- Neither has DG. `loads.dgen.DG` is the only DG: EIA-861M small-scale
-  solar allocated to the county and shaped by weather. `DG.merge(frame,
-  state, county)` adds `elec_dg_MW` and sets `elec_net_MW` where
-  `elec_total_MW` is present; `county_loads(dg=True)` does the same.
+- Neither has DG. The DG is `loads.DG`, which is `dgen.DG` from
+  `eudoxys/dgen`: EIA-861M small-scale solar by sector, allocated to the
+  county and shaped by PVWatts with the county's weather. `DG.merge(frame,
+  state, county)` adds `elec_dg_MW` (all sectors) and sets `elec_net_MW`
+  where `elec_total_MW` is present; `county_loads(dg=True)` does the same.
+  `Residential` and `Commercial` carry their own sector's `dgen` DG.
+  `loads.dgen` is a legacy module that `loads` no longer uses.
 - Estimable columns (`schema.PREDICTABLE_TARGETS`): `elec_total_MW`,
   `elec_residential_MW`, `elec_commercial_MW` and their `nonelec_`
   analogues. Industrial and agricultural are flat at the 2018 level (no
@@ -202,12 +205,12 @@ These fail silently or late. The full list with source references is in
 - **Wrong front end.** `Total` (2018 sectors) used where a year was
   intended (see above). Check `df.index.year.unique()` and
   `df.attrs["loadskill"]["mode"]`.
-- **Which DG, which sign.** `elec_dg_MW` only comes from `loads.dgen.DG`
-  (EIA-861M small-scale solar; zero, with a warning, outside the 13 WECC
-  states). Say so. `loads` frames and `loads.dgen.DG` use
+- **Which DG, which sign.** `elec_dg_MW` comes from `dgen.DG`
+  (`eudoxys/dgen`, EIA-861M small-scale solar; all sectors in `DG.merge`,
+  one sector in `Residential`/`Commercial`). Say so. `loads` frames and `dgen.DG` use
   `elec_dg_MW <= 0`; `CalibrateEnergyPeak(dg=...)` (`CalibrateEnergy` and
   `CalibrateHourly` accept either sign), the bundled
-  `loads/wecc/county_dg*.csv.gz` files and `dgen.compile` output use
+  `loads/wecc/county_dg*.csv.gz` files and legacy `loads.dgen.compile` output use
   positive generation. `wecc_dg` and `shape_to_targets` convert. When
   adding or subtracting DG, always use its magnitude,
   `elec_total_MW - np.abs(elec_dg_MW)` and `elec_net_MW + np.abs(elec_dg_MW)`,

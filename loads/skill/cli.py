@@ -54,7 +54,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("years", help="e.g. 2020, 2019-2021, 2018,2020")
     c.add_argument("--sectors", action="store_true")
     c.add_argument("--dg", action="store_true",
-                   help="add elec_dg_MW from loads.dgen.DG (EIA-861M) and elec_net_MW")
+                   help="add elec_dg_MW from dgen.DG (EIA-861M) and elec_net_MW")
     c.add_argument("--total", choices=["direct", "sum"])
     c.add_argument("--edges", choices=["fill", "pad", "nan"], default="fill")
     c.add_argument("--cachedir")

@@ -57,8 +57,8 @@ plumbing; drops `year` and `dg`).
 ## Residential / Commercial
 
 ```python
-Residential(state: str, county: str, *, collect=None, refresh=False)
-Commercial(state: str, county: str, *, collect=None, unmatched=None, refresh=False)
+Residential(state: str, county: str, *, collect=None, dgen: bool = None, refresh=False)
+Commercial(state: str, county: str, *, collect=None, unmatched=None, dgen: bool = None, refresh=False)
 ```
 
 2018 hourly sector loads by category (see [data-model.md](data-model.md)).
@@ -74,6 +74,17 @@ not model, allocated by the county's unmatched floor area and spread over
 the electric columns with the county's ComStock shape (non-electric
 columns unchanged). `collect` overrides the end-use → category map
 (`COLLECT`). There is no year argument.
+
+`elec_total_MW` is gross of on-site PV. Unless `dgen=False` (default
+`DGEN = True`), `elec_dg_MW` is not the ResStock/ComStock PV but the
+county's EIA-861M small-scale solar of the sector from the `dgen` package
+(`dgen.DG(state, county, 2018)["elec_dg_residential_MW"]` or
+`["elec_dg_commercial_MW"]`, ≤ 0; issue #76), applied after the cache is
+read, and `elec_net_MW = elec_total_MW − |elec_dg_MW|`. This needs EIA
+access and the county's 2018 weather (archive or NSRDB). `Total` builds its
+sectors with `dgen=False` (it uses gross load only); `Estimator` uses the
+sector DG only when `EstimatorConfig.enduse` is `elec_net_MW` or
+`elec_dg_MW`.
 
 ## RESstock / COMstock
 
@@ -508,15 +519,45 @@ fails is omitted with a warning (its column is absent, not zero);
 
 ## DG
 
+`loads.DG` is `dgen.DG` from `eudoxys/dgen` (https://www.eudoxys.com/dgen;
+DESIGN decision 10c). The CLI `-G`, `county_loads(dg=True)`, `Residential`
+and `Commercial` use it.
+
 ```python
-DG(state: str, county: str, date_range: pd.DatetimeIndex = None, profile="weather",
-   source: str = None, refresh=False)
-DG.merge(data, state, county, **kwargs)        # add DG to a frame, recompute net
-SmallScaleSolar(year, state=None, source=None, refresh=False)
-compile(years=(2018, 2022), target="county_dg_eia.csv.gz", profile="weather", system="WECC")
+DG(state: str, county: str, year: int | list[int] = 2018, *, weights=None,
+   system=PVSystem(), source=None, rooftop=True, refresh=False)
+DG.merge(data, state, county, sector=None, **kwargs)   # set elec_dg_MW, recompute net
+dgen.dg.compile(counties="WECC", years=(2018,), sector=None, target=None, refresh=False)
 ```
 
-Hourly county rooftop PV (#43), following the REGROW EIA-861M procedure:
+Hourly county behind-the-meter solar by EIA sector: each local month's
+state EIA-861M small-scale solar generation of the sector, times the
+county's share (developable roof area where the NREL PV Rooftop lidar
+covers the county; housing units or commercial floor area otherwise),
+shaped by a PVWatts simulation with the county's NSRDB weather and rescaled
+so monthly county energy matches EIA. Columns `elec_dg_residential_MW`,
+`elec_dg_commercial_MW`, `elec_dg_industrial_MW`, `elec_dg_other_MW` and
+their sum `elec_dg_MW`, all **≤ 0**, UTC `timestamp` index for the whole
+`year`s.
+
+- Works for any US county with EIA-861M data (2017 on) and NSRDB weather;
+  needs EIA access, and NSRDB credentials when the county's weather is not
+  in the Eudoxys archive. Hours of months EIA has not published are NaN
+  (and not cached).
+- `DG.merge` reads the years from the frame's index; `sector=None` uses
+  `elec_dg_MW`. It sets `elec_net_MW = elec_total_MW + elec_dg_MW` when
+  `elec_total_MW` is present.
+- `dgen.dg.compile` returns one `County ST` column per county, **≤ 0**; negate
+  it for `CalibrateEnergyPeak(dg=...)`.
+
+### Legacy `loads.dgen` (not used)
+
+```python
+loads.dgen.DG(state, county, date_range=None, profile="weather", source=None, refresh=False)
+```
+
+Kept in place but not used by `loads`; its docstring says how to replace
+its results with `dgen` by hand. It was hourly county rooftop PV (#43), following the REGROW EIA-861M procedure:
 for each UTC month, the state's EIA-861M small-scale solar generation
 (all sectors) times the county's share of the state's energy use
 (`loads/wecc/county_mwh.csv`), spread over the hours by a profile, so

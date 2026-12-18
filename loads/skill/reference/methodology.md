@@ -16,7 +16,7 @@ transportation ─────────────────────�
                       Σ sectors (2018)                         →  Total
                       Σ sectors (2018)  +  NSRDB 2018 weather  →  Estimator TSGAM fit
                       NSRDB weather for the target period      →  Estimator predict
-EIA-861M small-scale solar × county share × weather shape  →  DG (DG.merge adds it)
+EIA-861M small-scale solar × county share × PVWatts shape  →  DG (dgen; DG.merge adds it)
 one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate (optional)
 ```
 
@@ -49,9 +49,13 @@ one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate 
    gives the expected load; `EstimatorConfig.samples` instead draws AR
    sample paths (autocorrelated when `ar` is on), optionally reduced to a
    percentile per hour, seeded by `random_state`.
-7. **Distributed generation.** `loads.dgen.DG` allocates the state's
-   EIA-861M small-scale solar to the county by energy share and shapes it
-   hourly; `DG.merge` adds it as `elec_dg_MW ≤ 0` and sets net load.
+7. **Distributed generation.** `dgen.DG` (`eudoxys/dgen`, `loads.DG`)
+   allocates the state's EIA-861M small-scale solar of each sector to the
+   county by roof area (or housing units and floor area), shapes it with a
+   PVWatts simulation of the county's weather, and rescales each month to
+   EIA; `DG.merge` adds it as `elec_dg_MW ≤ 0` and sets net load, and
+   `Residential`/`Commercial` carry their own sector's DG. The legacy
+   `loads.dgen` (energy-share allocation) is not used.
 8. **Calibration (a separate step).** Neither `Total` nor `Estimator` is adjusted to any
    reported total. `loads.calibrate.CalibrateEnergyPeak` shapes a panel of county (or
    node) gross loads with a convex program (Meyers and Chassin's

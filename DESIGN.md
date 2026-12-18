@@ -1,4 +1,4 @@
-# eudoxys/loads — package design (draft 3)
+# eudoxys/loads — package design (draft 4)
 
 Status: draft, 2026-10-22. Reconstructed from the code on `main` at
 `608b9c4` to record the design for version 1; the decisions below describe
@@ -8,7 +8,10 @@ adds decision 19 and `skill/` (the agent skill merged from
 `eudoxys/loads-skill`), proposed in the PR that adds them. 2026-11-11: adds
 decision 20, which resolves open question 2 (`Total` only sums the sectors;
 `Estimator` is the prediction API). Draft 3, 2026-12-17: adds decision 3b
-(commercial load of buildings outside ComStock, #79).
+(commercial load of buildings outside ComStock, #79). Draft 4, 2026-12-18:
+adds decision 10b (sector DG from `eudoxys/dgen` in place of the
+ResStock/ComStock PV, #76) and decision 10c (all DG from `eudoxys/dgen`;
+resolves open question 9).
 
 ## Purpose
 
@@ -50,6 +53,8 @@ reversed decision in place and note the date.
 | 8 | Columns encode fuel, category and unit: `{elec\|nonelec}_{baseload\|cooling\|heating\|total\|dg\|net}_MW`; `Total` reports `elec_{sector}_MW`. Weather columns keep `weather.Weather` names. |
 | 9 | Time index is hourly, tz-aware UTC, named `timestamp`, hour-beginning. |
 | 10 | DG is a negative load in `elec_dg_MW`; `elec_net_MW = elec_total_MW + elec_dg_MW`. |
+| 10b | `Residential` and `Commercial` keep ResStock/ComStock `elec_total_MW` (gross of on-site PV) but replace their PV in `elec_dg_MW` with the county's EIA-861M small-scale solar of the same sector from `eudoxys/dgen` (`dgen.DG(state,county,2018)["elec_dg_{residential,commercial}_MW"]`, ≤ 0), so `elec_net_MW` is on the basis of EIA-861 retail sales, which are net of behind-the-meter generation. On by default; `dgen=False` (or the class attribute `DGEN`) keeps the stock PV. Applied after `R.csv.gz`/`C.csv.gz` are read (they still hold the stock PV, cache versions unchanged); `dgen` caches its own result. `Total` builds its sectors with `dgen=False` (it sums gross load only, decision 20); `Estimator` asks for the sector DG only when `enduse` is `elec_net_MW` or `elec_dg_MW`. The industrial and `other` DG of `dgen` are not used; exports are not modeled. (#76, 2026-12-18) |
+| 10c | All DG comes from `eudoxys/dgen`. `loads.DG` is `dgen.DG` (re-exported), and the CLI `-G` and `loads.skill` (`county_loads(dg=True)`) merge its all-sector `elec_dg_MW` with `dgen.DG.merge`. `loads/dgen.py` (EIA-861M by load share) is left in place, unchanged, but no package code uses it; its module docstring explains how to replace its results with `eudoxys/dgen` by hand. The checked-in `wecc/county_dg*.csv.gz` files are not regenerated. Resolves open question 9 (2026-12-18). |
 | 12 | Energy and peak calibration (`CalibrateEnergyPeak`, `Calibrate` before 2026-11-11) solves the Meyers–Chassin hierarchical net-load shaping SOCP: per-unit affine map $L=sX+b$, soft per-state energy targets, hard regional peak ceilings, DG fixed; solved independently per UTC calendar month. |
 | 12b | Calibration weights are not tuned per run: with `search=True` a predeclared grid (`CalibrateEnergyPeak.GRID`) is solved and a fixed rule selects the result (peak shortfall ≤ `PEAK_SHORTFALL_TOL`, state energy error ≤ `STATE_ENERGY_TOL`, nonnegative load, then least shape RMSE). |
 | 12c | `CalibratePeaks` is the solver-free alternative: within each interval of the observed peak/trough data (columns `max`, `min`, indexed by interval start) the sum of the `basis` columns is mapped affinely so its `peak` percentile (method `higher`) equals the observed max and its `trough` percentile (method `lower`) equals the observed min; each of the `columns` to calibrate is scaled and gets the offset times its interval mean over the basis mean. Both default to the columns whose names end in `_MW`. Other columns and hours outside the intervals are unchanged. |
@@ -77,6 +82,9 @@ packages:
 - `eudoxys/weather`: NSRDB weather columns and credentials in
   `~/.nsrdb/credentials.json`.
 - `eudoxys/eia`: `Form861m` (small-scale solar), `HS861m` (retail sales).
+- `eudoxys/dgen`: `DG` sector columns `elec_dg_{sector}_MW` (≤ 0) and
+  `DG.merge`; `dgen` does not import `loads` (its decision 12). The import
+  name `dgen` is the package; `loads.dgen` is this package's own module.
 - pdoc docstrings with dashed-underline sections; `@private` hides helpers.
 - CLI options named as constructor arguments; `makeargs` filters on
   `__init__.__annotations__`.
@@ -93,13 +101,15 @@ loads/
   units.py           Units(state,county=None,year=None,refresh=False,aggregate=sum) -> float
   floorarea.py       Floorarea(state=None,county=None,year=None,refresh=False)
   # sector models
-  residential.py     Residential(state,county,*,collect=None,refresh=False)
-  commercial.py      Commercial(state,county,*,collect=None,unmatched=None,refresh=False)
+  residential.py     Residential(state,county,*,collect=None,dgen=None,refresh=False)
+  commercial.py      Commercial(state,county,*,collect=None,unmatched=None,dgen=None,refresh=False)
+  _sector_dg.py      replace_dg(data,state,county,sector): eudoxys/dgen sector DG (private, decision 10b)
   industry.py        Industry(state=None,county=None,loadshape=None,refresh=False)
   agriculture.py     Agriculture(state=None,county=None,loadshape=None,refresh=False)
   transportation.py  Transportation() -> NotImplementedError
-  dgen.py            DG(state,county,date_range=None,profile="weather",source=None,refresh=False);
+  dgen.py            legacy, not used (decision 10c): DG(state,county,date_range=None,profile="weather",...);
                      DG.merge(data,state,county); SmallScaleSolar(year,state=None,source=None); compile()
+  __init__.py        re-exports DG = dgen.DG from eudoxys/dgen (decision 10c)
   _solar_estimator.py SolarEstimator (private, unused by DG default)
   # models
   total.py           Total(state,county,*,fuel="elec",refresh=False): 2018 sector sum only
@@ -137,9 +147,9 @@ accessor takes `refresh:bool=False`.
 | class | index | columns |
 |---|---|---|
 | `RESstock`, `COMstock` | `timestamp` (2018) | `{fuel}_{enduse}` per building type |
-| `Residential`, `Commercial` | `timestamp` (2018) | `elec_{baseload,cooling,heating,total}_MW`, `nonelec_{...}_MW` |
+| `Residential`, `Commercial` | `timestamp` (2018) | `elec_{baseload,cooling,heating,total,dg,net}_MW` (`dg` from `eudoxys/dgen` unless `dgen=False`, decision 10b), `nonelec_{baseload,cooling,heating,total}_MW` |
 | `Industry`, `Agriculture` | `timestamp` (flat shape) | `elec_`/`nonelec_` `baseload`, `total`, `net` (flat); cooling, heating, DG columns always zero |
-| `DG` | `timestamp` | `elec_dg_MW` (≤ 0) |
+| `DG` (`dgen.DG`) | `timestamp` | `elec_dg_{residential,commercial,industrial,other}_MW`, `elec_dg_MW` (all ≤ 0) |
 | `Total` | `timestamp` (2018) | `{fuel}_{residential,commercial,industrial,agricultural,transportation}_MW`, `{fuel}_total_MW` |
 | `Estimator` | `timestamp` (`years`) | weather, `enduse`; with `years=None` also `status` (`T`/`H`), `actual`, `prediction` |
 | `Energy` | period start | one column per county, MWh |
@@ -153,8 +163,8 @@ accessor takes `refresh:bool=False`.
 Composition: `Total` sums the sector frames on the 2018 index;
 `elec_total_MW` is their sum and excludes DG. `Total` adds nothing else
 (decision 20). `Estimator` returns only its weather columns and `enduse`,
-not the sector breakdown. `DG.merge` adds `elec_dg_MW` and `elec_net_MW` to
-either.
+not the sector breakdown. `DG.merge` (`dgen.DG.merge`) adds the all-sector
+`elec_dg_MW` and `elec_net_MW` to either.
 
 ## Sources
 
@@ -167,7 +177,8 @@ either.
 | commercial, buildings outside ComStock (decision 3b) | CBECS 2018 Tables C15 (region) and C13 (national, for suppressed cells) | flat baseload where the county has no ComStock load | allocated by OpenEI `no_match` floor area |
 | industrial, agricultural | NREL county inventories (#97), 2014; NAICS 11 from the agriculture end-use rows only | — | not checked against EIA |
 | weather | NSRDB via `eudoxys/weather` | — | — |
-| DG (`DG`, `DG.merge`) | EIA-861M small-scale PV by state and month (`eia.Form861m`), allocated by county share of state load (`wecc/county_mwh.csv`), shaped by NSRDB GHI or dGen county profiles | state dGen profile for counties missing or all zero in dGen; NaN for months without EIA data | monthly county DG = EIA × load share |
+| DG (`DG` = `dgen.DG`, `DG.merge`; `Residential`, `Commercial` by sector; decisions 10b, 10c) | `eudoxys/dgen`: EIA-861M small-scale PV by state, month and sector, allocated by OEDI developable roof area (lidar counties) or housing units/floor area, shaped by PVWatts with NSRDB weather | `dgen=False`: ResStock/ComStock PV | monthly county sector DG = EIA × share (forced by `dgen`) |
+| legacy DG (`loads.dgen`, not used; decision 10c) | EIA-861M small-scale PV by state and month (`eia.Form861m`), allocated by county share of state load (`wecc/county_mwh.csv`), shaped by NSRDB GHI or dGen county profiles | state dGen profile for counties missing or all zero in dGen; NaN for months without EIA data | monthly county DG = EIA × load share |
 | DG (calibration) | NREL dGen nodal DG → `wecc/county_dg.csv.gz`, unscaled (calibration test, validation and review) | none (counties missing from it have no DG) | not scaled; `county_dg_scale.py` builds an EIA-scaled copy that they do not use |
 | county monthly energy | EIA 861M retail sales (`HS861m`), allocated by `Energy` | — | state sales |
 | regional peaks | EIA-930 BA demand, cleaned (`_test/data`) | — | CAISO, WECC |
@@ -183,9 +194,10 @@ either.
 2. **Prediction.** `Estimator` fits TSGAM on the 2018 sector sum and 2018
    weather (log load, yearly/weekly/daily harmonics, temperature and
    humidity) and predicts the requested years from their weather.
-3. **DG and net load.** `DG` allocates the state's monthly EIA-861M
-   small-scale PV to the county by load share and shapes it hourly;
-   `DG.merge` adds it (negative) to a load frame and sets net load.
+3. **DG and net load.** `dgen.DG` allocates the state's monthly EIA-861M
+   small-scale PV of each sector to the county and shapes it hourly with
+   PVWatts (decisions 10b, 10c); `DG.merge` adds it (negative) to a load
+   frame and sets net load.
 4. **Calibration (optional).** `Calibrate` calibrates one county's frame
    with the method its data supports (decision 12f), and `CalibrateTotal`/
    `CalibrateNet` a panel of counties or nodes (12g). For a panel of
@@ -242,6 +254,7 @@ each county's `cf` sums to 1.
 | cache outside site-packages | `Cache.CACHEDIR` override ✔ (used by `conftest.py`); default is inside the `cache` install |
 | hourly weather | `weather.Weather` ✔ (NSRDB credentials required) |
 | EIA retail sales, small-scale solar | `eia.HS861m`, `eia.Form861m` ✔ |
+| county sector DG (decision 10b) | `dgen.DG` ✔ (`eudoxys/dgen`, draft design; its `version` is `0.0.0`) |
 | TSGAM | `tsgam` (`cvxgrp/tsgam`) ✔; not a Eudoxys package |
 | WECC240 bus/node data | read from `eudoxys/wecc240` raw URLs or a sibling clone; not a declared dependency |
 
@@ -259,6 +272,11 @@ they bear on the version 1 contract.
   which are not in the repo.
 - **Public API.** `loads/__init__.py` re-exports nothing; users import from
   submodules.
+- **Legacy DG.** `loads.dgen` is kept but not used (decision 10c). It and
+  `eudoxys/dgen` use the same EIA data with different county allocations and
+  shapes, so its results (and the `wecc/county_dg*.csv.gz` files) don't
+  agree with `dgen` county by county. The module name also shadows the
+  `dgen` package when `loads/` itself is on `sys.path`.
 - **DG sign.** `wecc/county_dg*.csv*` and `CalibrateEnergyPeak(dg=...)` use positive
   DG; `elec_dg_MW` is negative (decision 10). Conversions must be explicit.
 - **`Total`.** No `year` argument by design (decision 20); CLI `-Y` only
@@ -316,3 +334,5 @@ Proposed scope, for the maintainer to confirm:
 7. **`isone/`.** Keep (for a future non-WECC validation) or remove?
 8. **`loads.skill` style.** Keep its PEP 8 spacing and prose docstrings, or
    convert it to the house style (no spaces after commas, pdoc sections)?
+9. ~~**One DG.**~~ Resolved 2026-12-18 by decision 10c: use `eudoxys/dgen`;
+   leave `loads.dgen` in place, unused.

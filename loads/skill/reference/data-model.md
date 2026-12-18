@@ -111,8 +111,8 @@ every part.
 | `CalibrateEnergyPeak(dg=...)`, `CalibrateEnergyPeak.net = L − D` | ≥ 0 (generation) |
 | `CalibrateEnergy(dg=...)`, `CalibrateHourly(dg=...)` | either, one sign (magnitude used); `.dg` of `CalibrateHourly` ≥ 0 |
 | `Calibrate` (reads `elec_dg_MW` of its frame) | either (magnitude used); `elec_dg_MW` returned unchanged |
-| `loads.dgen.DG(...)`, `DG.merge(...)` | ≤ 0 |
-| `loads/wecc/county_dg*.csv.gz`, `loads.dgen.compile()` output | ≥ 0 (generation) |
+| `loads.DG(...)` (`dgen.DG`), `DG.merge(...)`, `dgen.dg.compile()` output | ≤ 0 |
+| `loads/wecc/county_dg*.csv.gz`, legacy `loads.dgen.compile()` output | ≥ 0 (generation) |
 | `ls.wecc_dg(convention="load")` (default) | ≤ 0 |
 
 ## Precomputed WECC files (`loads/wecc/`)
