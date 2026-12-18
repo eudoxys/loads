@@ -14,8 +14,8 @@
   decision 4d, `loads/README.md`) with state data where they exist, CA
   first; record the same correction for the `industry` catalog
 
-- [ ] Add the `public_services` loads to `Estimator` training, so its
-  `elec_total_MW` matches `Total` (DESIGN decision 3c)
+- [x] Add the `public_services` loads to `Estimator` training, so its
+  `elec_total_MW` matches `Total` (DESIGN decision 3c; `loads/estimator.py`)
 
 - [x] Collect county-level totals
 

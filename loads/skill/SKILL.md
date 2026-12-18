@@ -126,7 +126,7 @@ Facts that follow from the source:
   `loads print -Y 2020` silently prints 2018.
 - `Estimator(county_st, years, *, config=None)` returns the
   `EstimatorConfig.weather` columns and the one `EstimatorConfig.enduse`
-  column (default `elec_total_MW` over all four sectors). With
+  column (default `elec_total_MW` over all five `Total` sectors). With
   `keep_actuals` (default) 2018 hours hold the 2018 sector loads. For total
   + sectors in a year other than 2018, call once per column;
   `county_loads` does that and assembles them.
@@ -145,8 +145,8 @@ Facts that follow from the source:
   from the `industry` package, scaled to EIA-861 industrial sales) follow
   NAICS operating schedules but not weather; `county_loads(sectors=True)`
   copies their 2018 mean. Transportation is the `public_services` electric
-  transit, and `Total`'s commercial includes the other `public_services`
-  loads; `Estimator` does not include them.
+  transit, and commercial includes the other `public_services` loads, in
+  `Total` and in `Estimator` (`elec_total_MW`/`elec_net_MW` only).
 - The first 3 hours of the first estimated year are NaN (weather lags).
   `edges="fill"` (default) copies the first valid hour, `"pad"` also
   estimates the previous year and trims it, `"nan"` keeps them.

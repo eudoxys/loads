@@ -53,7 +53,7 @@ trains on it."""
 
 # --- prediction (`Estimator`) ---------------------------------------------------
 
-_ALL = ("residential", "commercial", "industrial", "agricultural")
+_ALL = SECTORS  # `Estimator` default, the `Total` sectors (DESIGN decision 3c)
 
 PREDICTABLE_TARGETS = {
     # column -> (`EstimatorConfig.sectors`, `EstimatorConfig.enduse`)

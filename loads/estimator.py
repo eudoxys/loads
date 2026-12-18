@@ -5,6 +5,16 @@ Estimates loads for target years based on sector-level load data for 2018.
 The list of allowed values for `EstimatorConfig.weather` is given by the
 keys of `WEATHER_CONFIG`, which are columns of [`weather.Weather`](https://www.eudoxys.com/weather/weather/weather.html#Weather.__init__).
 
+The training data is the sum of the `EstimatorConfig.sectors` loads for
+2018. With the default `EstimatorConfig.public_services=True` and an
+`EstimatorConfig.enduse` in `PUBLIC_SERVICES_ENDUSES`, `commercial` includes
+the county's `public_services` load except transit and `transportation` is
+the `public_services` electric transit, the same sectors as
+`loads.total.Total` (DESIGN decision 3c), so the default `elec_total_MW`
+training data equals `Total`'s `elec_total_MW`. `public_services` has no
+non-electric load and no end-use breakdown, so it is not added to the other
+enduses, where `transportation` is zero.
+
 When `EstimatorConfig.log` is `True`, the fit and predict operations use the
 logarithm of the specified `EstimatorConfig.enduse` field.
 
@@ -78,14 +88,14 @@ which returns the data frame
     2025-01-01 00:00:00+00:00              48.2         79.7            NaN
     2025-01-01 01:00:00+00:00              45.7         80.4            NaN
     2025-01-01 02:00:00+00:00              43.9         85.2            NaN
-    2025-01-01 03:00:00+00:00              43.9         87.2     304.871177
-    2025-01-01 04:00:00+00:00              44.6         87.1     301.929806
+    2025-01-01 03:00:00+00:00              43.9         87.2    1775.741757
+    2025-01-01 04:00:00+00:00              44.6         87.1    1709.478978
     ...                                     ...          ...            ...
-    2025-12-31 19:00:00+00:00              50.9         92.1     291.173366
-    2025-12-31 20:00:00+00:00              51.4         93.8     289.704876
-    2025-12-31 21:00:00+00:00              51.6         95.6     286.522042
-    2025-12-31 22:00:00+00:00              51.1         98.1     283.721379
-    2025-12-31 23:00:00+00:00              50.7         98.3     284.602747
+    2025-12-31 19:00:00+00:00              50.9         92.1    1963.217518
+    2025-12-31 20:00:00+00:00              51.4         93.8    1970.692901
+    2025-12-31 21:00:00+00:00              51.6         95.6    1923.469557
+    2025-12-31 22:00:00+00:00              51.1         98.1    1825.311536
+    2025-12-31 23:00:00+00:00              50.7         98.3    1752.396408
 
 The following obtains only the residential and commercial building loads
 
@@ -100,16 +110,16 @@ which returns the data frame
     2025-01-01 00:00:00+00:00              48.2         79.7            NaN
     2025-01-01 01:00:00+00:00              45.7         80.4            NaN
     2025-01-01 02:00:00+00:00              43.9         85.2            NaN
-    2025-01-01 03:00:00+00:00              43.9         87.2      74.260048
-    2025-01-01 04:00:00+00:00              44.6         87.1      71.399854
+    2025-01-01 03:00:00+00:00              43.9         87.2    1574.469727
+    2025-01-01 04:00:00+00:00              44.6         87.1    1521.664030
     ...                                     ...          ...            ...
-    2025-12-31 19:00:00+00:00              50.9         92.1      60.380677
-    2025-12-31 20:00:00+00:00              51.4         93.8      58.817573
-    2025-12-31 21:00:00+00:00              51.6         95.6      55.486745
-    2025-12-31 22:00:00+00:00              51.1         98.1      52.810050
-    2025-12-31 23:00:00+00:00              50.7         98.3      53.879351
+    2025-12-31 19:00:00+00:00              50.9         92.1    1686.959014
+    2025-12-31 20:00:00+00:00              51.4         93.8    1688.544239
+    2025-12-31 21:00:00+00:00              51.6         95.6    1638.946802
+    2025-12-31 22:00:00+00:00              51.1         98.1    1549.712846
+    2025-12-31 23:00:00+00:00              50.7         98.3    1486.355035
 
-The following generates the default 5-day holdout test
+The following generates the default 5-week holdout test
 
     from loads.estimator import Estimator
     df = Estimator("Alameda CA")
@@ -117,19 +127,19 @@ The following generates the default 5-day holdout test
 
 which outputs the data frame
 
-                               temperature_degF  humidity_pc      actual  prediction status
+                               temperature_degF  humidity_pc     actual   prediction status
     timestamp
-    2018-01-04 00:00:00+00:00              50.9         88.1  297.196569  288.690881      H
-    2018-01-04 01:00:00+00:00              51.1         84.5  304.703669  295.331078      H
-    2018-01-04 02:00:00+00:00              52.0         83.5  309.154469  300.106376      H
-    2018-01-04 03:00:00+00:00              50.9         90.0  307.530969  301.964979      H
-    2018-01-04 04:00:00+00:00              49.6         95.5  302.760669  298.019750      H
-    ...                                     ...          ...         ...         ...    ...
-    2018-12-30 19:00:00+00:00              50.0         77.3  291.664369  297.301426      H
-    2018-12-30 20:00:00+00:00              53.1         71.3  289.589169  294.544812      H
-    2018-12-30 21:00:00+00:00              54.5         68.8  283.976469  291.046255      H
-    2018-12-30 22:00:00+00:00              54.5         70.5  282.688469  287.443945      H
-    2018-12-30 23:00:00+00:00              51.4         84.2  284.631369  289.012841      H
+    2018-01-28 00:00:00+00:00              50.0         84.3  1475.1303  1485.798350      H
+    2018-01-28 01:00:00+00:00              46.6         91.6  1540.9334  1549.807255      H
+    2018-01-28 02:00:00+00:00              45.5         97.6  1574.9995  1594.183097      H
+    2018-01-28 03:00:00+00:00              44.4        100.0  1539.1157  1591.833152      H
+    2018-01-28 04:00:00+00:00              43.5        100.0  1499.9195  1554.423928      H
+    ...                                     ...          ...        ...          ...    ...
+    2018-12-15 19:00:00+00:00              61.2         65.2  1635.5898  1567.879983      H
+    2018-12-15 20:00:00+00:00              62.8         59.0  1625.4461  1570.328614      H
+    2018-12-15 21:00:00+00:00              63.3         57.4  1572.7979  1571.520966      H
+    2018-12-15 22:00:00+00:00              62.4         59.6  1512.7535  1527.870293      H
+    2018-12-15 23:00:00+00:00              59.7         70.1  1448.3813  1481.071974      H
 
 The first hours of each prediction are NaN because of the exogenous variable
 lags in `WEATHER_CONFIG`.
@@ -157,8 +167,10 @@ raised).
 loads (residential and commercial loads scaled to the housing units and floor
 area used by `loads.residential` and `loads.commercial`, and the
 `eudoxys/industry` industrial and agricultural inventory scaled to EIA-861
-2018 industrial sales and shaped by NAICS code), so predictions for other years only
-reflect differences in weather and the calendar.
+2018 industrial sales and shaped by NAICS code, and the `public_services` load
+in commercial and transportation, as `loads.total.Total` has it), so
+predictions for other years only reflect differences in weather and the
+calendar.
 
 3. `EstimatorConfig.outlier_regularizer` is a class attribute rather than
 `NamedTuple` fields, so they cannot be changed with the `EstimatorConfig`
@@ -192,6 +204,7 @@ from loads.residential import Residential
 from loads.commercial import Commercial
 from loads.industrial import Industrial
 from loads.agricultural import Agricultural
+from loads.total import Total
 
 VERBOSE = False
 """Enables verbose output from this submodule"""
@@ -238,6 +251,14 @@ WEATHER_CONFIG = {
 }
 """Default configuration for exogenous weather variables"""
 
+SECTORS = ["residential","commercial","industrial","agricultural","transportation"]
+"""Valid load sectors (`EstimatorConfig.sectors`), the sectors of
+`loads.total.Total`"""
+
+PUBLIC_SERVICES_ENDUSES = ["elec_total_MW","elec_net_MW"]
+"""Enduses to which `public_services` load is added when
+`EstimatorConfig.public_services` is `True` (DESIGN decision 3c)"""
+
 class EstimatorConfig(NamedTuple):
     """Estimator top-level configuration"""
 
@@ -264,8 +285,10 @@ class EstimatorConfig(NamedTuple):
     harmonics:list[int]=(3,3,8) # year, week, day
     """Yearly, weekly, and daily harmonics to use"""
 
-    sectors:list[str] = ["residential","commercial","industrial","agricultural"]
-    """Load sectors to include"""
+    sectors:list[str] = ["residential","commercial","industrial","agricultural","transportation"]
+    """Load sectors to include (see `SECTORS`); `commercial` and
+    `transportation` include the `public_services` load when
+    `public_services` is `True`"""
 
     enduse:str = "elec_total_MW" # output variable
     """Enduse aggregate to use"""
@@ -296,6 +319,11 @@ class EstimatorConfig(NamedTuple):
     random_state:int|None = 42
     """Random seed of the TSGAM model and its samples (`None` for a
     different set of samples on every run)"""
+
+    public_services:bool = True
+    """Include the `public_services` load in the `commercial` (all but
+    transit) and `transportation` (transit) sectors, as `loads.total.Total`
+    does (DESIGN decision 3c); only for the `PUBLIC_SERVICES_ENDUSES`"""
 
 def _verbose(*args,**kwargs):
     """Verbose output"""
@@ -462,6 +490,7 @@ class Estimator(pd.DataFrame):
             state=state,
             county=county,
             enduse=config.enduse,
+            public_services=config.public_services,
             ))
 
         attrs = {}
@@ -703,15 +732,19 @@ class Estimator(pd.DataFrame):
         state:str,
         county:str,
         enduse:str,
+        public_services:bool=True,
         ) -> pd.DataFrame:
         """Load sectors
 
         Arguments
         ---------
-        - `sectors`: list of sectors to load
+        - `sectors`: list of sectors to load (see `SECTORS`)
         - `state`: state abbrevation
         - `county`: county name
         - `enduse`: enduse
+        - `public_services`: add the `public_services` load to the
+          `commercial` and `transportation` sectors when `enduse` is in
+          `PUBLIC_SERVICES_ENDUSES` (DESIGN decision 3c)
 
         Returns
         -------
@@ -721,22 +754,47 @@ class Estimator(pd.DataFrame):
         assert len(sectors) > 0, f"{sectors=} must contain at least one sector name"
         sector = sectors[0]
         dgen = enduse in ("elec_dg_MW","elec_net_MW") # sector DG only when used (issue #76)
+        public = public_services and enduse in PUBLIC_SERVICES_ENDUSES
         match sector:
             case "residential":
                 data = Residential(state,county,dgen=dgen)[[enduse]]
             case "commercial":
                 data = Commercial(state,county,dgen=dgen)[[enduse]]
+                if public: # public_services except transit (decision 3c)
+                    load = cls._public_services(state,county,data.index)
+                    data[enduse] += load["elec_commercial_MW"]
             case "industrial":
                 data = Industrial(state,county,year=REFERENCE_YEAR,dgen=dgen)[[enduse]]
             case "agricultural":
                 data = Agricultural(state,county,year=REFERENCE_YEAR,dgen=dgen)[[enduse]]
+            case "transportation": # public_services transit only (decision 3c)
+                index = pd.date_range(f"{REFERENCE_YEAR}-01-01",f"{REFERENCE_YEAR+1}-01-01",
+                    freq="1h",inclusive="left",tz="UTC",name="timestamp")
+                data = pd.DataFrame({enduse:0.0},index=index)
+                if public:
+                    load = cls._public_services(state,county,index)
+                    data[enduse] += load["elec_transportation_MW"]
             case _:
                 raise EstimatorError(f"{sector=} is not a valid load sector")
 
         if len(sectors) > 1:
-            data += cls._load_sectors(sectors[1:],state,county,enduse)
+            data += cls._load_sectors(sectors[1:],state,county,enduse,public_services)
 
         return data
+
+    @classmethod
+    def _public_services(cls,
+        state:str,
+        county:str,
+        index:pd.DatetimeIndex,
+        ) -> pd.DataFrame:
+        """@private `public_services` load of the county on `index`
+
+        Returns the `elec_commercial_MW` and `elec_transportation_MW` columns
+        that `loads.total.Total` adds to its sectors (zero for counties that
+        `public_services` does not cover).
+        """
+        return Total._public_services(state,county,index) # pylint: disable=protected-access
 
 if __name__ == '__main__':
 

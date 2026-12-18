@@ -202,6 +202,10 @@ Estimate the total load of Alameda County CA for 2020 from 2020 weather.
     from loads import Estimator
     print(Estimator("Alameda CA",[2020]))
 
+`Estimator` fits its model to the same 2018 sectors as `Total`, including
+the `public_services` loads (DESIGN decision 3c); use
+`EstimatorConfig(public_services=False)` to leave them out.
+
 To get the 95th percentile of 100 autoregressive samples instead of the
 prediction use
 
