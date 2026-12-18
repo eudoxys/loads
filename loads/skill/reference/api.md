@@ -212,10 +212,11 @@ Apply growth yourself (e.g. scale a predicted residential series by
 Estimator(county_st: str, years: list[int] = None, *, config: EstimatorConfig = None)
 EstimatorConfig(verbose=False, debug=False, log=True, ar=False,
                 solver="SCS", harmonics=(3, 3, 8),
-                sectors=["residential","commercial","industrial","agricultural"],
+                sectors=["residential","commercial","industrial","agricultural","transportation"],
                 enduse="elec_total_MW", weather=["temperature_degF","humidity_pc"],
                 keep_actuals=True, holdout="5w", fold=0,
-                samples=None, percentile=96, random_state=42)
+                samples=None, percentile=96, random_state=42,
+                public_services=True)
 ```
 
 `outlier_regularizer` (default `None`) is a class attribute of
@@ -225,7 +226,14 @@ With the default `None` the TSGAM outlier component is not used.
 
 The prediction API (`DESIGN.md` decision 20), one string location
 (`"Alameda CA"`). It builds its own 2018 sector sum (the same numbers as
-`Total`) and 2018 weather; it does not call `Total`.
+`Total`) and 2018 weather; it does not call `Total`. With
+`public_services=True` (default) and `enduse` `elec_total_MW` or
+`elec_net_MW`, `commercial` includes the `public_services` load except
+transit and `transportation` is the transit, as in `Total` (decision 3c),
+so the default training data equals `Total`'s `elec_total_MW`
+**[tested]**. For any other `enduse` (`nonelec_*`, `elec_baseload_MW`,
+...) nothing is added and `transportation` is zero. An unknown sector
+raises `EstimatorError`.
 
 - `years=None` → hold-out test on 2018: columns weather, `actual`,
   `prediction`, `status` (`T` train / `H` held out). `holdout` is `"<N>h|d|w|m"`

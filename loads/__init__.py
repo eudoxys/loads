@@ -168,9 +168,6 @@ What is not promised
     Their state totals match EIA-861 industrial sales, but their county and
     NAICS mix is the 2014 inventory's.
 
-  - `Estimator` trains on the sector loads without the `public_services`
-    loads that `Total` adds.
-
   - Neither `Total` nor `Estimator` calibrates to EIA totals. Their results
     are not adjusted to reported state sales unless `loads.calibrate` (or
     another rescaling) is applied afterwards.

@@ -96,7 +96,7 @@ def offline(monkeypatch):
 	import loads.estimator as module
 	def weather(state,county,year):
 		return _january(year)
-	def sectors(cls,sectors,state,county,enduse):
+	def sectors(cls,sectors,state,county,enduse,public_services=True): # pylint: disable=unused-argument
 		x = _january()
 		return pd.DataFrame({enduse:300 + 2*(x["temperature_degF"]-50)},index=x.index)
 	monkeypatch.setattr(module,"Weather",weather)

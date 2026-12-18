@@ -151,6 +151,7 @@ def test_estimator_uses_dgen_only_for_dg(monkeypatch,enduse,expected):
         return pd.DataFrame({enduse:1.0},index=INDEX)
     monkeypatch.setattr(estimator_module,"Residential",sector)
     monkeypatch.setattr(estimator_module,"Commercial",sector)
-    data = Estimator._load_sectors(["residential","commercial"],STATE,COUNTY,enduse) # pylint: disable=protected-access
+    data = Estimator._load_sectors(["residential","commercial"],STATE,COUNTY,enduse, # pylint: disable=protected-access
+        public_services=False)
     assert seen == [expected,expected]
     assert np.allclose(data[enduse],2.0)

@@ -214,9 +214,7 @@ make docs                           # pdoc → ./docs (creates its own .venv)
   isn't counted twice in `Total` (decision 4d; numbers and options in
   `loads/README.md`). The `industry` catalog still scales to the full sales.
 - `Industrial`/`Agricultural` net load is not clipped and can be negative
-  at midday where the industrial DG is large (decision 10d). `Estimator`
-  trains without the `public_services` loads that `Total` adds (decision
-  3c), so the two differ by that load.
+  at midday where the industrial DG is large (decision 10d).
 - `Energy` requires a list/tuple `year` (the cache name uses `min(year)`),
   its cache ignores `counties`, and a failing county appends the previous
   county's result.

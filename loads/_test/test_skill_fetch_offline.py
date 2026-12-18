@@ -37,8 +37,8 @@ class FakeEstimator(pd.DataFrame):
         span = range(min(years), max(years) + 1)
         frames = [synthetic_total(y, seed=y) for y in span]
         data = pd.concat(frames)
-        columns = {"residential": "elec_residential_MW", "commercial": "elec_commercial_MW",
-                   "industrial": "elec_industrial_MW", "agricultural": "elec_agricultural_MW"}
+        # Estimator sectors are Total's, public_services included (DESIGN decision 3c)
+        columns = {s: f"elec_{s}_MW" for s in schema.SECTORS}
         Y = data[[columns[s] for s in config.sectors]].sum(axis=1) * 1.02
         Y.iloc[:3] = np.nan
         out = data[list(config.weather)].copy()

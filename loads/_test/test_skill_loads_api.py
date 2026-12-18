@@ -495,6 +495,39 @@ def test_estimator_uses_county_st():
     assert EstimatorConfig().fold == 0 and "fold" in EstimatorConfig._fields  # #38 folds
 
 
+def test_estimator_trains_with_public_services(monkeypatch):
+    # DESIGN.md decision 3c: Estimator trains on Total's sectors, public_services included
+    import loads.estimator as est
+    idx = pd.date_range("2018-01-01", "2019-01-01", freq="1h", inclusive="left", tz="UTC", name="timestamp")
+
+    def sector(value):
+        def build(state, county, **kwargs):
+            return pd.DataFrame({"elec_total_MW": value, "elec_net_MW": value - 0.5,
+                                 "nonelec_total_MW": value / 2}, index=idx)
+        return build
+
+    def public(state, county, index):
+        return pd.DataFrame({"elec_commercial_MW": 2.0, "elec_transportation_MW": 1.0}, index=index)
+
+    for name, value in [("Residential", 10.0), ("Commercial", 20.0), ("Industrial", 3.0), ("Agricultural", 1.0)]:
+        monkeypatch.setattr(est, name, sector(value))
+    monkeypatch.setattr(est.Estimator, "_public_services", classmethod(lambda cls, *a: public(*a)))
+    cfg = est.EstimatorConfig()
+    assert cfg.public_services is True and list(cfg.sectors) == list(schema.SECTORS) == est.SECTORS
+    load = lambda **kw: est.Estimator._load_sectors(list(cfg.sectors), "CA", "Alameda", **kw)
+    out = load(enduse="elec_total_MW")
+    assert len(out) == 8760 and np.allclose(out["elec_total_MW"], 37.0)  # as Total's elec_total_MW
+    assert np.allclose(load(enduse="elec_net_MW")["elec_net_MW"], 37.0 - 4 * 0.5)
+    assert np.allclose(load(enduse="elec_total_MW", public_services=False)["elec_total_MW"], 34.0)
+    assert np.allclose(load(enduse="nonelec_total_MW")["nonelec_total_MW"], 17.0)  # no non-electric load
+    commercial = est.Estimator._load_sectors(["commercial"], "CA", "Alameda", "elec_total_MW")
+    assert np.allclose(commercial["elec_total_MW"], 22.0)  # as Total's elec_commercial_MW
+    transit = est.Estimator._load_sectors(["transportation"], "CA", "Alameda", "elec_total_MW")
+    assert transit.index.equals(idx) and np.allclose(transit["elec_total_MW"], 1.0)
+    with pytest.raises(est.EstimatorError):
+        est.Estimator._load_sectors(["water"], "CA", "Alameda", "elec_total_MW")
+
+
 def test_estimator_fold_groups():
     # #38: fold=0 is the old every-Nth-interval holdout; fold=k shifts it by k
     from loads.estimator import EstimatorError, _get_holdout

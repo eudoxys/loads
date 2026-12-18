@@ -13,7 +13,7 @@ ComStock 2018 (14 types) ┘ × OpenEI floor area (no apts) ──► Commercial
 CBECS 2018 service/other/vacant × unmatched floor area ────► Commercial
 NLR #97 × EIA-861 industrial sales (industry) × NAICS shape ─► Industrial, Agricultural
 public_services: transit ────────────────────────────────────► transportation
-public_services: lighting, water, public buildings, ... ─────► + commercial (Total only)
+public_services: lighting, water, public buildings, ... ─────► + commercial
                       Σ sectors (2018)                         →  Total
                       Σ sectors (2018)  +  NSRDB 2018 weather  →  Estimator TSGAM fit
                       NSRDB weather for the target period      →  Estimator predict
@@ -47,8 +47,9 @@ one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate 
 4. **Sector sum.** `Total` sums the 2018 sector loads, with the
    `public_services` loads in commercial (all but transit) and
    transportation (transit): total = Σ sectors, and nothing more (no
-   weather, DG or net load). `Estimator` trains without the
-   `public_services` loads.
+   weather, DG or net load). `Estimator` trains on the same sectors
+   (`EstimatorConfig.public_services=True`, `elec_total_MW`/`elec_net_MW`
+   only).
 5. **TSGAM.** `Estimator` sums the configured sectors' 2018 `enduse` and
    fits, on its log, a time-series generalized additive model
    (`tsgam`): Fourier terms for yearly/weekly/daily periodicity

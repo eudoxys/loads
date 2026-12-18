@@ -16,8 +16,8 @@
   first (#86); the same correction for the `industry` catalog is
   eudoxys/industry#15
 
-- [ ] Add the `public_services` loads to `Estimator` training (PR #84), so its
-  `elec_total_MW` matches `Total` (DESIGN decision 3c)
+- [x] Add the `public_services` loads to `Estimator` training, so its
+  `elec_total_MW` matches `Total` (DESIGN decision 3c; `loads/estimator.py`)
 
 - [x] Collect county-level totals
 
