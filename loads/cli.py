@@ -53,6 +53,19 @@ outputs the following
     2018-12-31 22:00:00+00:00,37.711,1.033,-5.342,2.649,36.051,41.393,7.904,0.0,38.068,45.972
     2018-12-31 23:00:00+00:00,38.226,1.382,-3.725,1.664,37.548,41.272,8.399,0.0,30.819,39.218
 
+To print the 2018 average industrial load of every California county, the
+command
+
+    loads print -S=CA -D=industrial
+
+outputs the following (first rows)
+
+             elec_baseload_MW  elec_total_MW  nonelec_baseload_MW  nonelec_total_MW
+    county
+    Alameda           170.102        170.102              478.039           478.039
+    Alpine              0.010          0.010                0.036             0.036
+    Amador             12.152         12.152               53.321            53.321
+
 To plot the Alameda County CA 2018 electric loads by sector, the command
 
     loads plot -S=CA -C=Alameda
@@ -86,10 +99,11 @@ Caveats
     `agricultural` datasets (the `industrial` and `agricultural` default is
     2018).
 
-  - The `industrial` and `agricultural` datasets need a county
-    (`loads.industrial.Industrial`, `loads.agricultural.Agricultural`); the
-    state-wide tables of the deprecated `loads.industry` and
-    `loads.agriculture` modules are no longer printed.
+  - The `industrial` and `agricultural` datasets print the hourly county
+    load with `-C` (`loads.industrial.Industrial`,
+    `loads.agricultural.Agricultural`), and otherwise a table of the
+    average load (MW, no DG) of every county of the `-S` state, or of every
+    state without `-S` (`Industrial.table`, `Agricultural.table`).
 
   - `plot` only supports the `weather` and `total` datasets at present.
 
@@ -274,13 +288,13 @@ def _getdata(args):
             kwargs = source.makeargs(**vars(args))
             data = source(**kwargs)
 
-        case "industrial":
-            kwargs = Industrial.makeargs(**vars(args))
-            data = Industrial(**kwargs)
-
-        case "agricultural":
-            kwargs = Agricultural.makeargs(**vars(args))
-            data = Agricultural(**kwargs)
+        case "industrial" | "agricultural":
+            source = Industrial if args.dataset == "industrial" else Agricultural
+            if args.county is None: # state-wide (or national) table of county averages
+                data = source.table(state=args.state,year=args.year)
+            else:
+                kwargs = source.makeargs(**vars(args))
+                data = source(**kwargs)
 
         case "weather":
             kwargs = Weather.makeargs(**vars(args))

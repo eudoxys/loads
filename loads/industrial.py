@@ -48,6 +48,22 @@ which outputs
 The `dgen` industrial DG of Alameda County in 2018 is 88.5 GWh; the other
 1.4 GWh is in `loads.agricultural.Agricultural` (issue #82).
 
+Get the 2018 average load (MW) of every California county (the CLI prints
+this table for `loads print -S=CA -D=industrial`):
+
+    print(Industrial.table("CA").head(3).round(3))
+
+which outputs
+
+             elec_baseload_MW  elec_total_MW  nonelec_baseload_MW  nonelec_total_MW
+    county
+    Alameda           170.102        170.102              478.039           478.039
+    Alpine              0.010          0.010                0.036             0.036
+    Amador             12.152         12.152               53.321            53.321
+
+`Industrial.table()` without a state gives every county of every state,
+indexed by `state` and `county`. The table has no DG.
+
 Caveats
 -------
 
@@ -93,7 +109,7 @@ import pandas as pd
 
 from fips import States
 from cache import Cache
-from loads._industry_load import county_load, COLUMNS
+from loads._industry_load import county_load, county_table, COLUMNS
 from loads._sector_dg import replace_dg
 
 _logger = logging.getLogger(__file__)
@@ -212,6 +228,38 @@ class Industrial(pd.DataFrame):
         if data.index.tz is None:
             data.index = data.index.tz_localize("UTC")
         return data.rename_axis("timestamp")
+
+    @classmethod
+    def table(cls,state:str=None,year:int=None,refresh:bool=False) -> pd.DataFrame:
+        """Average load of every county of a state (or of every state)
+
+        Arguments
+        ---------
+
+          - `state`: state abbreviation (default all states)
+
+          - `year`: calendar year of the inventory scaling (default `YEAR`)
+
+          - `refresh`: download the `industry` sources again
+
+        Returns
+        -------
+
+          - `pd.DataFrame`: `elec_baseload_MW`, `elec_total_MW`,
+            `nonelec_baseload_MW` and `nonelec_total_MW`, the annual average
+            load (MW) of each county, indexed by `county` (by `state` and
+            `county` without `state`); no DG; counties with no load are left
+            out
+
+        Exceptions
+        ----------
+
+          - `AssertionError`: invalid state, or a state with no data
+        """
+        if state is not None:
+            assert state in States()["ST"].values, f"{state=} is not valid"
+        return county_table(cls.YEAR if year is None else year,cls.AGRICULTURAL,
+            state=state,refresh=refresh)
 
     @classmethod
     def share(cls,state:str,county:str,year:int=None) -> float:

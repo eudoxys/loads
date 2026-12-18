@@ -134,7 +134,8 @@ archives are disabled, and `dgen.DG` is the synthetic DG of
 `Agricultural` and every other code to `Industrial` once, the QPC schedule in
 local standard time, the non-electric columns from the deprecated modules,
 the split of the `dgen` industrial DG by energy, that the `other` DG is in
-neither, that net load is not clipped, cache reads, `refresh`, and the
+neither, that net load is not clipped, cache reads, `refresh`, the
+state-wide and national `table()` and the CLI that prints it, and the
 `DeprecationWarning` of the deprecated modules. It takes a few seconds.
 
 	pytest test_industrial_sectors.py

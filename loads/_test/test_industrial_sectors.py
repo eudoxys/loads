@@ -209,3 +209,32 @@ def test_legacy_modules_are_deprecated(sources): # pylint: disable=unused-argume
     assert float(data.loc["nonelec_total_MW"].values[0]) == NONELEC_MW["industry"]
     with pytest.warns(DeprecationWarning,match="loads.agricultural.Agricultural"):
         Agriculture(STATE,COUNTY)
+
+def test_table(sources): # pylint: disable=unused-argument
+    """`table()` gives the average load of every county with load, without DG"""
+    ind = Industrial.table(STATE)
+    agr = Agricultural.table(STATE)
+    assert list(ind.columns) == industry_load.TABLE_COLUMNS and ind.index.name == "county"
+    farm = sum(y for x,y in ENERGY.items() if x.startswith("11"))
+    assert ind.loc[COUNTY,"elec_total_MW"] == pytest.approx((sum(ENERGY.values())-farm)/8760)
+    assert agr.loc[COUNTY,"elec_total_MW"] == pytest.approx(farm/8760)
+    assert ind.loc[COUNTY,"nonelec_total_MW"] == NONELEC_MW["industry"]
+    assert "Alpine" not in ind.index # no load in either source
+    hourly = Industrial(STATE,COUNTY,dgen=False)["elec_total_MW"].mean()
+    assert ind.loc[COUNTY,"elec_total_MW"] == pytest.approx(hourly,rel=1e-6)
+    national = Industrial.table()
+    assert list(national.index.names) == ["state","county"]
+    assert national.loc[(STATE,COUNTY),"elec_total_MW"] == ind.loc[COUNTY,"elec_total_MW"]
+    with pytest.raises(AssertionError):
+        Industrial.table("XX")
+    assert not _FakeDG.calls
+
+def test_cli_tables(sources): # pylint: disable=unused-argument
+    """The CLI prints the table without `-C` and the hourly load with it"""
+    import argparse # pylint: disable=import-outside-toplevel
+    from loads.cli import _getdata # pylint: disable=import-outside-toplevel
+    args = argparse.Namespace(dataset="agricultural",state=STATE,county=None,year=None,
+        building_type=None,dg=False,refresh=False,precision=3)
+    pd.testing.assert_frame_equal(_getdata(args),Agricultural.table(STATE).round(3))
+    args.county = COUNTY
+    assert len(_getdata(args)) == 8760

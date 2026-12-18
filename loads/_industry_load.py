@@ -14,6 +14,9 @@ The non-electric columns come from the deprecated `loads.industry` and
 `loads.agriculture` modules (NREL #97, 2014, not scaled), shaped like the
 electric load (DESIGN decision 4c).
 
+`county_table()` gives the average load of every county of a state (or of
+every state) for `Industrial.table()` and the CLI.
+
 `industry` is the `eudoxys/industry` package, not the `loads.industry`
 module.
 """
@@ -136,6 +139,47 @@ def nonelec_average(state:str,name:str,agricultural:bool) -> float:
         except KeyError:
             _logger.debug(f"{state=} {name=} {agricultural=}: no NREL non-electric load")
             return 0.0
+
+TABLE_COLUMNS = ["elec_baseload_MW","elec_total_MW","nonelec_baseload_MW","nonelec_total_MW"]
+"""Columns of `county_table()`"""
+
+def county_table(year:int,agricultural:bool,state:str|None=None,
+        refresh:bool=False) -> pd.DataFrame:
+    """@private Average load (MW) of every county, without DG
+
+    Returns
+    -------
+
+      - `pd.DataFrame`: `TABLE_COLUMNS` indexed by `state` and `county` (all
+        states), or by `county` when `state` is given; electric load is the
+        `industry` inventory energy of `year` over its hours, non-electric
+        load the deprecated modules' 2014 NREL average (decision 4c);
+        counties in neither source are left out
+    """
+    # pylint: disable=import-outside-toplevel
+    from loads.industry import Industry
+    from loads.agriculture import Agriculture
+    table = inventory(year,refresh=refresh)["elec_MWh"].reset_index()
+    table = table[table["naics"].astype(str).str.startswith("11") == agricultural]
+    elec = table.groupby("fips")["elec_MWh"].sum() / len(hours(year))
+    counties = Counties().set_index("FIPS")[["ST","COUNTY"]]
+    elec = elec[elec.index.isin(counties.index)]
+    elec.index = pd.MultiIndex.from_frame(counties.loc[elec.index].rename(
+        columns={"ST":"state","COUNTY":"county"}))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore",DeprecationWarning)
+        legacy = (Agriculture if agricultural else Industry)()
+    nonelec = legacy["nonelec_total_MW"]
+    nonelec.index = nonelec.index.set_names(["state","county"])
+    data = pd.DataFrame({"elec_total_MW":elec,"nonelec_total_MW":nonelec}).fillna(0.0)
+    data["elec_baseload_MW"] = data["elec_total_MW"]
+    data["nonelec_baseload_MW"] = data["nonelec_total_MW"]
+    data = data[(data["elec_total_MW"] > 0) | (data["nonelec_total_MW"] > 0)]
+    data = data[TABLE_COLUMNS].sort_index().round(6)
+    if state is not None:
+        assert state in data.index.get_level_values("state"), f"{state=} has no data"
+        data = data.loc[state]
+    return data
 
 def county_load(
     state:str,

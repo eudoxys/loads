@@ -139,6 +139,12 @@ manufacturing, flat otherwise) rotated onto UTC hours. NAICS 11 is
   clipped** and can be negative around midday **[tested]**. The `dgen`
   `other` DG is in no sector frame **[tested]**.
 - A county with no inventory energy has zero load **[tested]**.
+- `Industrial.table(state=None, year=None, refresh=False)` (and
+  `Agricultural.table`): average MW of every county with load, no DG,
+  columns `elec_baseload_MW`, `elec_total_MW`, `nonelec_baseload_MW`,
+  `nonelec_total_MW`, indexed by `county` (by `state, county` without
+  `state`) **[tested]**. The CLI prints it for `-D industrial` or
+  `-D agricultural` without `-C` **[tested]**.
 - Cached without DG as `loads/1/{state}/{county}/{I|A}_{year}.csv.gz`.
 
 Fetches: `data.nlr.gov` (#97 inventory), EIA-861 annual sales, Census QPC
