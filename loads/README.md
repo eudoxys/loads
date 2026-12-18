@@ -164,10 +164,13 @@ other category to `elec_commercial_MW`.
 
 ## Total and Estimator
 
-`Estimator` trains on the sector loads without the `public_services` loads
-that `Total` adds, so its `elec_total_MW` differs from `Total`'s by that
-load (Alameda CA: 2,487.9 GWh in 2018). Adding them to `Estimator` training
-is on `TODO.md`.
+`Estimator` fits its model to the same 2018 sectors as `Total`: with the
+default `EstimatorConfig(public_services=True)`, its `commercial` sector
+includes the `public_services` load except transit and its `transportation`
+sector is the transit (DESIGN decision 3c). The load is added only for the
+`elec_total_MW` and `elec_net_MW` enduses. The default training data then
+equals `Total`'s `elec_total_MW` in every hour (Alameda CA, 2018: 13,528.5
+GWh, of which 2,487.9 GWh is `public_services`).
 
 ## Deprecated Modules
 
