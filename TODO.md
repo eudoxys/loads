@@ -25,7 +25,7 @@
 
 - [x] Change training from {RES,COM}stock weather to NSRDB weather
 
-- [ ] Read solar and wind DG (rooftop solar is EIA-861M small-scale PV
+- [x] Read solar and wind DG (rooftop solar is EIA-861M small-scale PV
   allocated to counties by sector and shaped hourly by `eudoxys/dgen`, used
   through `loads.DG` and in `Residential`/`Commercial`/`Industrial`/`Agricultural`; `loads.dgen` is legacy
   and unused; wind is not done)
@@ -60,6 +60,14 @@
 - [x] Find optimal models for medoid counties
 
 - [x] Check optimal models for random counties to see if they match medoid county optimal models
+
+# Reconciliation
+
+- [ ] Add Bennet's reconciliation methodology to package
+
+# Archive
+
+- [ ] Update the archive with the data from the latest release
 
 # Agent skill
 
