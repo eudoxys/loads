@@ -91,10 +91,12 @@ equal the reduced sales. `public_services` is not changed.
 ### Remaining work
 
 - The `industry` catalog scales to the same EIA industrial sales without
-  water rows, so its facility energy has the same inflation.
+  water rows, so its facility energy has the same inflation
+  (eudoxys/industry#15).
 - Check the share where state data exist: compare `Industrial` +
   `Agricultural` + `public_services` water with EIA-861 industrial +
-  commercial sales by state. CA matters most (19% of its industrial sales).
+  commercial sales by state. CA matters most (19% of its industrial sales)
+  (#86).
 
 ## Industrial and Agricultural Loads
 
@@ -178,5 +180,5 @@ GWh, of which 2,487.9 GWh is `public_services`).
 (`Agriculture`) are deprecated and kept in place. They issue a
 `DeprecationWarning` on construction. Package code uses them only for the
 non-electric columns of `Industrial`/`Agricultural` and for the deprecated
-`Total.INDUSTRY_LOADSHAPE`/`AGRICULTURE_LOADSHAPE`. Removing them is a
-separate PR, once a non-electric source replaces them.
+`Total.INDUSTRY_LOADSHAPE`/`AGRICULTURE_LOADSHAPE`. Removing them (#88) is a
+separate PR, once a non-electric source replaces them (#87).
