@@ -7,14 +7,16 @@
   `Total` (`loads/industrial.py`, `loads/agricultural.py`, `loads/total.py`;
   #82)
 
-- [ ] Remove the deprecated `loads/industry.py` and `loads/agriculture.py`
-  once a non-electric source replaces them (DESIGN decisions 4b, 4c)
+- [ ] Find a non-electric source for `Industrial`/`Agricultural` (#87),
+  then remove the deprecated `loads/industry.py` and `loads/agriculture.py`
+  (#88; DESIGN decisions 4b, 4c)
 
 - [ ] Replace the assumed industrial-billed water share (0.5, DESIGN
   decision 4d, `loads/README.md`) with state data where they exist, CA
-  first; record the same correction for the `industry` catalog
+  first (#86); the same correction for the `industry` catalog is
+  eudoxys/industry#15
 
-- [ ] Add the `public_services` loads to `Estimator` training, so its
+- [ ] Add the `public_services` loads to `Estimator` training (PR #84), so its
   `elec_total_MW` matches `Total` (DESIGN decision 3c)
 
 - [x] Collect county-level totals
