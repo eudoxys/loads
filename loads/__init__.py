@@ -427,7 +427,7 @@ flowchart TB
   - `loads.transportation`: transportation load data (not implemented;
     `Total` reports the `public_services` electric transit)
 
-  - `loads.units`: 2020-2024 residential housing units data
+  - `loads.units`: 2020-2024 residential housing units data (2020-2021 for Connecticut counties)
 
 Notebooks and scripts
 ---------------------

@@ -195,6 +195,12 @@ Floorarea(state=None, county=None, year=None, refresh=False)
 Census housing units (2020–2024 estimates) and OpenEI commercial floor area
 (2019) by building type. Scaling inputs for the sector models.
 
+`Units` matches the whole Census name of the `fips` county, so `"Baltimore"`
+is the county and `"Baltimore City"` the independent city; a county with no
+Census row raises `ValueError` instead of returning 0 (#89; `_test/test_units.py`).
+Connecticut counties come from the 2020–2021 estimates, because later ones
+list planning regions, so they are extrapolated after 2021.
+
 Load growth (#19): `Units` extrapolates years after 2024 at
 `Units.GROWTH_RATE` (1%/yr) and, with `backcast=True`, years before 2020
 (otherwise it uses 2020 and logs a warning). `Floorarea` scales its 2019

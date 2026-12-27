@@ -27,7 +27,8 @@ one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate 
    (`Residential.COLLECT`, `Commercial.COLLECT`).
 2. **Scaling.** Residential types are weighted by their stock unit counts
    and rescaled to Census housing units (the 2020s estimates; `Units`
-   falls back to their earliest year for 2018). Commercial is rescaled from
+   falls back to their earliest year for 2018; Connecticut counties use
+   the 2020–2021 estimates, the last by county). Commercial is rescaled from
    stock floor area to OpenEI floor area, excluding apartments (counted in
    residential) and unmatched floor area. The CBECS 2018 census-region
    electricity of service, other and vacant buildings (not in ComStock;
