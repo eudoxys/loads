@@ -8,7 +8,8 @@ without data.
 ## Frames are DataFrames
 
 Every accessor (`RESstock`, `COMstock`, `Residential`, `Commercial`,
-`Industry`, `Agriculture`, `Total`, `Calibrate` and the `Calibrate*`
+`Industrial`, `Agricultural`, the deprecated `Industry` and `Agriculture`,
+`Total`, `Calibrate` and the `Calibrate*`
 classes, `Energy`, `Estimator`,
 `DG`, `Aggregator`) subclasses `pd.DataFrame` and does all its work in
 `__init__`. Constructing one *is* the computation (and the download, the
@@ -21,8 +22,11 @@ to shed the subclass; `loads.skill` does this.
 
 - Name `timestamp`, tz-aware **UTC**, hourly, sorted, unique.
 - 8760 rows for a normal year, 8784 for a leap year.
-- ResStock/ComStock and `Total` are **2018** (`Total.TRAINING_YEAR`). Industry/agriculture inventories are 2014 (NAICS 11 is in agriculture only) but
-  have no time shape.
+- ResStock/ComStock and `Total` are **2018** (`Total.TRAINING_YEAR`).
+  `Industrial`/`Agricultural` take a `year` (default 2018): the 2014 NLR
+  inventory scaled to that year's EIA-861 industrial sales (NAICS 11 in
+  agricultural only), on that year's hours. The deprecated
+  `Industry`/`Agriculture` are 2014 averages with no time shape.
 - `Estimator` estimates have NaN in the first 3 rows of the first
   estimated year (the weather lags of `loads.estimator.WEATHER_CONFIG`,
   `schema.ESTIMATOR_LAGS`).
@@ -42,7 +46,7 @@ name ends `_MW`. Summing an hourly MW column gives **MWh**. Weather:
 | `direct_Wpms`      | W/m² | direct normal irradiance        |
 | `diffuse_Wpms`     | W/m² | diffuse horizontal irradiance   |
 
-### Sector-model frames (`Residential`, `Commercial`, `Industry`, `Agriculture`)
+### Sector-model frames (`Residential`, `Commercial`, `Industrial`, `Agricultural`)
 
 `{elec|nonelec}_{category}_MW` with categories:
 
@@ -56,8 +60,10 @@ name ends `_MW`. Summing an hourly MW column gives **MWh**. Weather:
 (lighting, appliances, plug loads, refrigeration, pumps, water heating);
 `cooling`/`heating` are the space-conditioning end uses. `nonelec` is gas,
 oil, propane (`lng_`), wood, district and other fuels expressed as MW of
-energy use. Industry/agriculture put everything in `baseload` (flat), with
-always-zero cooling/heating/DG columns.
+energy use. `Industrial`/`Agricultural` put everything in `baseload`
+(NAICS operating schedules), with always-zero cooling/heating columns and
+their share of the `dgen` industrial DG in `dg` (net may be negative). The
+deprecated `Industry`/`Agriculture` are flat with always-zero DG.
 
 Raw stock frames (`RESstock`, `COMstock`) use `{fuel}_{enduse}` names
 (`elec_`, `gas_`, `oil_`, `lng_`, `wood_`, `district_`, `other_`) in W per
@@ -71,10 +77,10 @@ order and nothing else (`schema.TOTAL_COLUMNS`):
 | column | meaning |
 |---|---|
 | `elec_residential_MW` | `Residential(...)["elec_total_MW"]` |
-| `elec_commercial_MW` | `Commercial(...)["elec_total_MW"]` |
-| `elec_industrial_MW` | `Industry(...)` net, flat |
-| `elec_agricultural_MW` | `Agriculture(...)` net, flat |
-| `elec_transportation_MW` | 0 (not modeled) |
+| `elec_commercial_MW` | `Commercial(...)["elec_total_MW"]` + `public_services` (all but transit) |
+| `elec_industrial_MW` | `Industrial(..., dgen=False)["elec_total_MW"]` |
+| `elec_agricultural_MW` | `Agricultural(..., dgen=False)["elec_total_MW"]` |
+| `elec_transportation_MW` | `public_services` electric transit |
 | `elec_total_MW` | sum of the five sector columns |
 
 With `fuel="nonelec"` the columns are `nonelec_` instead. `Total` has no

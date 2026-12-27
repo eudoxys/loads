@@ -85,8 +85,8 @@ They are expected to satisfy the following:
      hour of the requested years.
 
   4. **Weather response.** Estimated load follows the county's outdoor
-     temperature and humidity for the requested period. Industrial and
-     agricultural load do not depend on weather.
+     temperature and humidity for the requested period. Industrial,
+     agricultural and public-service load do not depend on weather.
 
   5. **Repeatability.** Sector loads and the downloaded inputs are cached
      locally after the first run unless `refresh=True` is given. Estimates
@@ -113,10 +113,28 @@ How the estimate is produced
     EIA-861 retail sales, which are net of behind-the-meter generation
     (issue #76). Exports to the grid are not modeled.
 
-  - Industrial and agricultural load spread each county's annual energy from
-    NLR county inventories evenly over the year (a flat load shape).
+  - Industrial and agricultural load (`loads.industrial.Industrial`,
+    `loads.agricultural.Agricultural`) come from the `industry` package
+    (https://www.eudoxys.com/industry): the NLR county inventory of
+    electricity by NAICS code, scaled so that each state's total equals the
+    year's EIA-861 industrial retail sales less the water and wastewater
+    energy that utilities bill as industrial (an assumed half of the
+    `public_services` water, which `Total` already holds; see
+    `loads/README.md`), shaped hourly by NAICS code
+    (Census QPC operating schedules for manufacturing, continuous operation
+    otherwise). NAICS 11 is agricultural, every other code industrial. Their
+    `elec_dg_MW` is the `dgen` industrial small-scale solar, split between
+    them by annual electricity (issue #82). The deprecated
+    `loads.industry` and `loads.agriculture` (flat 2014 NLR energy) remain
+    for compatibility and supply only the non-electric columns.
 
-  - Transportation is not yet modeled and is reported as zero.
+  - Public-service loads come from the `public_services` package
+    (https://www.eudoxys.com/public_services): `Total` adds street
+    lighting, traffic signals, water, wastewater, water conveyance pumping
+    and public buildings to the commercial sector and electric transit to
+    the transportation sector.
+
+  - Transportation other than electric transit is not modeled.
 
   - `loads.estimator.Estimator` trains a time-series model (TSGAM) on the
     2018 sector loads and the county's 2018 weather. Loads for other periods
@@ -145,8 +163,10 @@ the building-stock data provides it.
 What is not promised
 --------------------
 
-  - Industrial and agricultural loads have no hourly, daily or seasonal shape
-    and are not checked against EIA totals.
+  - Industrial and agricultural shapes are operating schedules, not
+    measured load; agriculture is flat, and neither responds to weather.
+    Their state totals match EIA-861 industrial sales, but their county and
+    NAICS mix is the 2014 inventory's.
 
   - Neither `Total` nor `Estimator` calibrates to EIA totals. Their results
     are not adjusted to reported state sales unless `loads.calibrate` (or
@@ -161,8 +181,10 @@ What is not promised
   - The first few hours of an estimate are NaN (see `loads.estimator`).
 
   - Distributed generation is small-scale solar only. Exports of
-    behind-the-meter generation to the grid are not modeled, and the
-    industrial share of EIA small-scale solar is not put into `Industry`.
+    behind-the-meter generation to the grid are not modeled. The EIA
+    small-scale solar reported in no sector (`dgen` `other`) is only in the
+    all-sector `elec_dg_MW` of `loads.DG`. Industrial and agricultural net
+    load may be negative around midday where their DG is large.
 
 Load data
 ---------
@@ -246,7 +268,8 @@ flowchart TB
         CENSUS[("US Census<br/>housing units")]
         OEDI_COM[("NLR ComStock<br/>OEDI S3")]
         OPENEI[("OpenEI #906<br/>floor area")]
-        NLR97[("NLR #97<br/>industry &<br/>agriculture")]
+        NLR97[("eudoxys/industry<br/>NLR #97, EIA-861,<br/>Census QPC")]
+        PUBSVC[("eudoxys/public_services<br/>public-service<br/>loads")]
     end
 
     %% Pin the upper row of sources just below the note (duplicate invisible
@@ -264,12 +287,13 @@ flowchart TB
     WX ~~~ OEDI_COM & OEDI_COM
     WX ~~~ OPENEI & OPENEI
     WX ~~~ NLR97 & NLR97 & NLR97
+    WX ~~~ PUBSVC & PUBSVC
 
     %% ---------- sector models ----------
     RESID["residential.py"]
     COMM["commercial.py"]
-    IND["industry.py"]
-    AGR["agriculture.py"]
+    IND["industrial.py"]
+    AGR["agricultural.py"]
     TRANS["transportation.py<br/>(not implemented)"]
 
     OEDI_RES -- resstock.py --> RESID
@@ -300,7 +324,8 @@ flowchart TB
     IND --> SUM
     AGR --> SUM
     TRANS -.-> SUM
-    SUM -. "same 2018 sector sum" .-> FIT
+    PUBSVC --> SUM
+    SUM -. "same 2018 sectors<br/>(no public services)" .-> FIT
     WX --> FIT
 
     DG["eudoxys/dgen · DG<br/>county hourly solar by sector"]
@@ -347,7 +372,7 @@ flowchart TB
     classDef bundled fill:#eceff1,stroke:#607d8b,color:#263238
     classDef output fill:#e8f5e9,stroke:#2e7d32,color:#1b4d20
     classDef note fill:#fffde7,stroke:#c9b458,color:#4a4000
-    class FIPS,GEOJSON,EIA,OEDI_RES,CENSUS,OEDI_COM,OPENEI,NLR97,WX,WECCGIS,NODES external
+    class FIPS,GEOJSON,EIA,OEDI_RES,CENSUS,OEDI_COM,OPENEI,NLR97,PUBSVC,WX,WECCGIS,NODES external
     class DGEN_RAW,DGOUT,MWH_CF,CLUSTERS bundled
     class SUM,EST,CAL,CLI,AGG,EVAL output
     class NOTE note
@@ -355,7 +380,11 @@ flowchart TB
 ```
   - `loads.aggregate`: load aggregation by geography
 
-  - `loads.agriculture`: 2014 agricultural load data (NAICS 11)
+  - `loads.agricultural`: agricultural load data (NAICS 11) from
+    `eudoxys/industry`
+
+  - `loads.agriculture`: deprecated 2014 agricultural load data (NAICS 11);
+    use `loads.agricultural`
 
   - `loads.calibrate`: calibration of a `loads` frame to energy, energy and
     peak, interval peak and trough, or hourly (e.g., EIA-930) demand data
@@ -380,7 +409,11 @@ flowchart TB
 
   - `loads.floorarea`: 2019 commercial building floor area data
 
-  - `loads.industry`: 2014 industrial load data (without NAICS 11)
+  - `loads.industrial`: industrial load data (without NAICS 11) from
+    `eudoxys/industry`
+
+  - `loads.industry`: deprecated 2014 industrial load data (without NAICS
+    11); use `loads.industrial`
 
   - `loads.residential`: 2018 residential building compiled load data
 
@@ -391,7 +424,8 @@ flowchart TB
 
   - `loads.total`: total loads by sector
 
-  - `loads.transportation`: transportation load data (not implemented)
+  - `loads.transportation`: transportation load data (not implemented;
+    `Total` reports the `public_services` electric transit)
 
   - `loads.units`: 2020-2024 residential housing units data
 
@@ -485,10 +519,13 @@ Package information
     - [fips](https://github.com/eudoxys/fips/)
     - [dgen](https://github.com/eudoxys/dgen/)
     - [geohash](https://github.com/eudoxys/geohash/)
+    - [industry](https://github.com/eudoxys/industry/)
+    - [public_services](https://github.com/eudoxys/public_services/)
     - [weather](https://github.com/eudoxys/weather/)
 """
 
 from loads.aggregate import Aggregator
+from loads.agricultural import Agricultural
 from loads.agriculture import Agriculture
 from loads.calibrate import Calibrate, CalibrateTotal, CalibrateNet, CalibrateConfig, CalibrationError
 from loads.calibrate import CalibrateEnergy, CalibrateEnergyPeak, CalibratePeaks, CalibrateHourly
@@ -500,6 +537,7 @@ from loads.estimator import Estimator
 from dgen import DG # eudoxys/dgen, not loads.dgen (DESIGN decision 10c)
 from loads.energy import Energy
 from loads.floorarea import Floorarea
+from loads.industrial import Industrial
 from loads.industry import Industry
 from loads.normalize import Normalize
 from loads.residential import Residential

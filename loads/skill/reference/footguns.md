@@ -42,9 +42,11 @@ the tracking issues above or open a new one.
    sector, and DG/net need `DG.merge`. → `county_loads(sectors=True,
    dg=True)`.
 
-5. **Industrial/agricultural cannot be estimated meaningfully.** They are
-   flat annual averages with no weather response. → copy the 2018 level
-   (`county_loads(sectors=True)` does; `series` refuses them).
+5. **Industrial/agricultural cannot be estimated meaningfully.** They follow
+   NAICS operating schedules (agriculture flat), not weather. → copy the 2018
+   level (`county_loads(sectors=True)` copies the mean; `series` refuses
+   them), or build `Industrial`/`Agricultural` for the year you need (they
+   take `year`).
 
 6. **A percentile series is not a load trajectory.** With
    `EstimatorConfig(samples=n, percentile=p)` each hour is the `p`th
@@ -139,9 +141,12 @@ the tracking issues above or open a new one.
     (`loads.DG` is the same class **[tested]**; DESIGN decision 10c):
     `DG.merge` and `county_loads(dg=True)` add all sectors (`elec_dg_MW`),
     while `Residential` and `Commercial` carry only their own sector unless
-    `dgen=False`, which restores the ResStock/ComStock PV. So the sum of the
-    sector frames' DG leaves out the industrial and `other` DG that
-    `DG.merge` includes. `dgen.DG` needs EIA access and the county's weather
+    `dgen=False`, which restores the ResStock/ComStock PV, and `Industrial`
+    and `Agricultural` split the industrial DG by their energy (issue #82)
+    **[tested]**. So the sum of the sector frames' DG leaves out only the
+    `other` DG (EIA small-scale solar in no sector; zero in the WECC states)
+    that `DG.merge` includes **[tested]**. `Industrial`/`Agricultural` net
+    load is not clipped and can be negative at midday. `dgen.DG` needs EIA access and the county's weather
     (archive or NSRDB credentials), and months EIA has not published are
     NaN. The legacy `loads.dgen.DG` (load-share allocation, zero outside
     the 13 WECC states) is not used; don't mix it with `dgen.DG`. → say
@@ -154,7 +159,10 @@ the tracking issues above or open a new one.
     2020 housing units and 2019 floor area **[tested]**. → apply growth to
     the predicted sector series yourself and state the rate.
 
-20. **`Industry`/`Agriculture` `loadshape` must average 1.0** (values are
+20. **`Industry`/`Agriculture` are deprecated** (`DeprecationWarning`;
+    use `Industrial`/`Agricultural`), and so are `Total.INDUSTRY_LOADSHAPE`/
+    `AGRICULTURE_LOADSHAPE`, which make `Total` use them. Their
+    `loadshape` must average 1.0 (values are
     `shape × average MW`) and is ignored unless both `state` and `county`
     are given. Counties absent from the NREL inventories now get zero load;
     caches built before `608b9c4` may still hold the previous county's
