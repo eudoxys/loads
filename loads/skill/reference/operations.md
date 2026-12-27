@@ -40,7 +40,9 @@ ln -s "$PWD/loads/skill" ~/.claude/skills/loads     # or a project's .claude/ski
 | ComStock 2018 county end-use profiles | `COMstock` → `Commercial` | `oedi-data-lake.s3.amazonaws.com` |
 | Census housing-unit estimates | `Units` | `www2.census.gov` |
 | OpenEI commercial floor area (#906) | `Floorarea` | `data.openei.org` |
-| NLR county industry/agriculture (#97) | `Industry`, `Agriculture` | `data.nlr.gov` |
+| NLR county industry/agriculture (#97), via `industry` | `Industrial`, `Agricultural` (and the deprecated `Industry`, `Agriculture` for non-electric) | `data.nlr.gov` |
+| EIA-861 annual industrial sales, Census QPC, via `industry` | `Industrial`, `Agricultural` | `www.eia.gov`, `www.census.gov` |
+| `public_services` county table | `Total` | none (package data) |
 | NSRDB PSM4 hourly weather (via pvlib) | `weather.Weather` → every `Estimator`, `DG` | NSRDB API (key) |
 | EIA-861M sales / small-scale solar | `eia.HS861m`, `Form861m` → `dgen.DG` (`loads.DG`), `DG.merge` | `www.eia.gov` |
 | WECC240 node GIS (optional) | your aggregation | `github.com/eudoxys/wecc240` |

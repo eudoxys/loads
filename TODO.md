@@ -2,6 +2,23 @@
 
 - [x] Read residential, commercial, industrial, and agricultural load data from NREL
 
+- [x] Industrial and agricultural load from `eudoxys/industry` (EIA-scaled,
+  NAICS shapes) and public-service load from `eudoxys/public_services` in
+  `Total` (`loads/industrial.py`, `loads/agricultural.py`, `loads/total.py`;
+  #82)
+
+- [ ] Find a non-electric source for `Industrial`/`Agricultural` (#87),
+  then remove the deprecated `loads/industry.py` and `loads/agriculture.py`
+  (#88; DESIGN decisions 4b, 4c)
+
+- [ ] Replace the assumed industrial-billed water share (0.5, DESIGN
+  decision 4d, `loads/README.md`) with state data where they exist, CA
+  first (#86); the same correction for the `industry` catalog is
+  eudoxys/industry#15
+
+- [x] Add the `public_services` loads to `Estimator` training, so its
+  `elec_total_MW` matches `Total` (DESIGN decision 3c; `loads/estimator.py`)
+
 - [x] Collect county-level totals
 
 - [x] Aggregate counties total loads to geographic nodes such as WECC240 busses
@@ -10,7 +27,7 @@
 
 - [x] Read solar and wind DG (rooftop solar is EIA-861M small-scale PV
   allocated to counties by sector and shaped hourly by `eudoxys/dgen`, used
-  through `loads.DG` and in `Residential`/`Commercial`; `loads.dgen` is legacy
+  through `loads.DG` and in `Residential`/`Commercial`/`Industrial`/`Agricultural`; `loads.dgen` is legacy
   and unused; wind is not done)
 
 - [x] Calculate net loads
