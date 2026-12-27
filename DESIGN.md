@@ -171,7 +171,7 @@ not the sector breakdown. `DG.merge` (`dgen.DG.merge`) adds the all-sector
 | output | primary source | fallback | anchor/reconciliation |
 |---|---|---|---|
 | residential shape | NREL ResStock 2018 AMY (OEDI S3), by county | — (zero frame if a building type is absent) | — |
-| residential scale | US Census housing units | — | — |
+| residential scale | US Census housing units, 2020-2024 estimates; Connecticut counties from the 2020-2021 estimates, the latest by county instead of planning region (#89) | error if a county has no Census row | — |
 | commercial shape | NREL ComStock 2018 AMY (OEDI S3), by county | — (zero frame if a building type is absent) | — |
 | commercial scale | OpenEI #906 floor area | zero load (logged) | — |
 | commercial, buildings outside ComStock (decision 3b) | CBECS 2018 Tables C15 (region) and C13 (national, for suppressed cells) | flat baseload where the county has no ComStock load | allocated by OpenEI `no_match` floor area |

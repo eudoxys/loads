@@ -24,6 +24,39 @@ same rate, e.g.,
 
     print(Units("CA","Alameda",2018,backcast=True))
 
+Counties are named as in `fips.Counties()`, which tells an independent city
+from the county of the same name, e.g.,
+
+    print(Units("MD","Baltimore",2020))
+    print(Units("MD","Baltimore City",2020))
+
+which gives the following output
+
+    350294.0
+    293156.0
+
+Connecticut
+-----------
+
+Since the 2022 estimates, Census reports Connecticut by planning region
+instead of by county. The planning regions don't follow the county
+boundaries, while `fips` and RESstock use the counties. The Connecticut
+counties are therefore read from the 2020-2021 estimates, the latest that
+list them (see `Units.COUNTY_SOURCES`), and years after 2021 are extrapolated
+at `Units.GROWTH_RATE`, e.g.,
+
+    print(Units("CT","Hartford",2020))
+    print(Units("CT","Hartford",2024))
+
+which gives the following output
+
+    385454.0
+    397839.39783900004
+
+These estimates have the same basis (the 2020 Census) as the 2020-2024
+estimates used for the other states. The Connecticut state total (no
+`county`) still comes from the 2020-2024 estimates.
+
 Caveats
 -------
 
@@ -63,6 +96,7 @@ References
 ----------
 
   - https://www.census.gov/data/tables/time-series/demo/popest/2020s-total-housing-units.html
+  - https://www2.census.gov/programs-surveys/popest/tables/2020-2021/housing/totals (Connecticut counties)
   - https://files.hawaii.gov/dbedt/census/archive/popestimate/NST-EST2024-HU-ANNCHG.pdf
   - https://calculatedrisk.substack.com/p/1600-million-total-housing-completions
 """
@@ -76,6 +110,7 @@ from typing import Callable
 import pandas as pd
 
 from fips import State
+from fips.counties import Counties
 from cache import Cache
 
 _logger = logging.getLogger(__file__)
@@ -88,6 +123,21 @@ class Units(float):
 
     SOURCE = "https://www2.census.gov/programs-surveys/popest/tables/2020-2024/housing/totals"
     """Source of housing units data"""
+
+    VINTAGE = 2024
+    """Vintage (last year) of the housing units data in `SOURCE`"""
+
+    COUNTY_SOURCES = {
+        "CT": ("https://www2.census.gov/programs-surveys/popest/tables/2020-2021/housing/totals",2021),
+        }
+    """Source and vintage of the county data for states that `SOURCE` does not
+    list by county (Connecticut is listed by planning region since 2022)"""
+
+    COUNTY_AREAS = {
+        ("AK","Valdez-Cordova"): ["Chugach Census Area","Copper River Census Area"],
+        }
+    """Census areas that make up a `fips` county that Census no longer lists
+    (Valdez-Cordova was split in 2019)"""
 
     GROWTH_RATE = 0.01
     """Annual growth rate applied to years outside the available data (default is 1% annual)"""
@@ -107,7 +157,10 @@ class Units(float):
 
           - `state`: state for which to read data
 
-          - `county`: county for which to read data (default entire state)
+          - `county`: county for which to read data, named as in
+            `fips.Counties()`, e.g., `"Baltimore"` for Baltimore County and
+            `"Baltimore City"` for the independent city (default entire
+            state)
 
           - `year`: year for which to read data (default most recent). Years
             after the most recent year for which county-level data is
@@ -122,11 +175,23 @@ class Units(float):
 
           - `backcast`: extrapolate years prior to the earliest data
             backward from that year using `GROWTH_RATE` (default `False`)
+
+        Exceptions
+        ----------
+
+          - `ValueError`: `county` is not a county of `state`, or the Census
+            data has no row for it
         """
+
+        areas = None if county is None else cls._areas(state,county)
 
         if cls.CACHEDIR:
             Cache.CACHEDIR = cls.CACHEDIR
-        cache = Cache(package="loads",version=0,path=[state,"units.csv.gz"])
+        source,vintage,file = cls.SOURCE,cls.VINTAGE,"units.csv.gz"
+        if county is not None and state in cls.COUNTY_SOURCES:
+            source,vintage = cls.COUNTY_SOURCES[state]
+            file = f"units_{vintage}.csv.gz"
+        cache = Cache(package="loads",version=0,path=[state,file])
 
         data = None
         if not refresh and cache.download():
@@ -143,8 +208,8 @@ class Units(float):
 
         if data is None:
             info = State(ST=state)
-            name = f"CO-EST2024-HU-{info.FIPS}"
-            url = f"{cls.SOURCE}/{name}.xlsx"
+            name = f"CO-EST{vintage}-HU-{info.FIPS}"
+            url = f"{source}/{name}.xlsx"
             old_timeout = socket.getdefaulttimeout()
             maxretry = 5
             retry = 0
@@ -156,7 +221,7 @@ class Units(float):
                         skiprows=2,
                         header=1,
                         index_col=[0],
-                        usecols=[0,2,3,4,5,6],
+                        usecols=[0,*range(2,vintage-2020+3)], # one column per year from 2020
                         ).dropna()
                     _logger.debug(f"{url=} download ok")
                 except socket.timeout:
@@ -195,7 +260,11 @@ class Units(float):
         if county is None:
             row = data.index
         else:
-            row = [x for x in data.index if x.startswith(f".{county}")]
+            # county rows are ".{area}, {state name}", e.g., ".Clay County, Georgia"
+            row = [x for x in data.index if x.startswith(".") and x[1:].rsplit(",",1)[0].casefold() in areas]
+            if len(row) != len(areas):
+                raise ValueError(f"Units({state=},{county=}) needs Census data for {areas}, "\
+                    f"but {cache.pathname} has {row}")
 
         result = data.loc[row,year].values * growth
         if len(result) > 1:
@@ -203,11 +272,26 @@ class Units(float):
                 f"result has {len(result)} values ({', '.join(result.astype(str))})"\
                 f"--returning {aggregate.__name__}")
             return aggregate(result)
-        if len(result) == 0:
-            _logger.debug(f"Units({state=},{county=},{year=}) "\
-                f"has not result ({result=})--returning 0")
-            return 0
         return result[0]
+
+    @classmethod
+    def _areas(cls,state:str,county:str) -> list[str]:
+        """@private Get the full Census names (in lowercase) of a `fips` county
+
+        Census names are the `fips` name followed by its type, e.g., "clay
+        county", unless the `fips` name already includes the type (e.g.,
+        "Baltimore City") or is the whole name (District of Columbia).
+        """
+        if (state,county) in cls.COUNTY_AREAS:
+            return [x.casefold() for x in cls.COUNTY_AREAS[state,county]]
+        counties = Counties()
+        kind = counties.loc[(counties["ST"]==state)&(counties["COUNTY"]==county),"TYPE"]
+        if len(kind) != 1:
+            raise ValueError(f"{state=} {county=} is not valid")
+        name,kind = county.casefold(),kind.iloc[0].casefold()
+        if kind == "district" or name.endswith(f" {kind}"):
+            return [name]
+        return [f"{name} {kind}"]
 
 if __name__ == '__main__':
     """Main script

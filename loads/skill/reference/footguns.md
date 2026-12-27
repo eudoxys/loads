@@ -154,6 +154,14 @@ the tracking issues above or open a new one.
     2020 housing units and 2019 floor area **[tested]**. → apply growth to
     the predicted sector series yourself and state the rate.
 
+19c. **Residential caches built before #89 can be wrong.** `Units` used to
+    match county names by prefix: residential load was zero in Connecticut
+    and 40 independent cities (e.g. Baltimore City MD), and included another
+    county's homes in some others (e.g. Clay GA, Ada ID). Cached and archived
+    `R`, `T_*` and `Estimator` files keep the old values, and the cache
+    versions did not change. → for the counties listed in #89, rebuild with
+    `Residential(st, co, refresh=True)`, then `Total` and `Estimator`.
+
 20. **`Industry`/`Agriculture` `loadshape` must average 1.0** (values are
     `shape × average MW`) and is ignored unless both `state` and `county`
     are given. Counties absent from the NREL inventories now get zero load;

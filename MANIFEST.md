@@ -35,7 +35,7 @@ Update this file in the same PR that adds, moves, or deletes a file.
 | `loads/cli.py` | `loads` command, `main()` | entry point `loads`; `viewer`/`test`/`help`/`info` not functional |
 | `loads/resstock.py` | `RESstock`: raw NREL ResStock 2018 end uses by building type | downloads OEDI S3; archive use tested by `_test/test_archive.py` |
 | `loads/comstock.py` | `COMstock`: raw NREL ComStock 2018 end uses by building type | downloads OEDI S3; archive use tested by `_test/test_archive.py` |
-| `loads/units.py` | `Units`: Census housing units (a `float`) | scales residential |
+| `loads/units.py` | `Units`: Census housing units (a `float`) | scales residential; tested by `_test/test_units.py` |
 | `loads/floorarea.py` | `Floorarea`: OpenEI commercial floor area | scales commercial; tested by `_test/test_floorarea.py` |
 | `loads/residential.py` | `Residential`: ResStock → `elec_*_MW`/`nonelec_*_MW`; `elec_dg_MW` from `eudoxys/dgen` unless `dgen=False` (#76) | cache `R.csv.gz` v1 (stock PV); archive use tested by `_test/test_archive.py`; sector DG by `_test/test_sector_dg.py` |
 | `loads/commercial.py` | `Commercial`: ComStock → `elec_*_MW`/`nonelec_*_MW`, plus buildings outside ComStock (CBECS, #79) | cache `C.csv.gz` v2 (ComStock only, stock PV); archive use tested by `_test/test_archive.py`; unmatched load by `_test/test_commercial_unmatched.py`; `elec_dg_MW` from `eudoxys/dgen` unless `dgen=False` (#76), tested by `_test/test_sector_dg.py` |
@@ -145,6 +145,7 @@ the rule to keep `county_dg*.csv.gz` until its users approve an update.
 | `loads/_test/test_energy.py` | `Energy` with a stubbed `Estimator` | fast, offline |
 | `loads/_test/test_commercial_unmatched.py` | `Commercial` unmatched load: CBECS allocation by `no_match` floor area, shape and totals (#79) | fast, offline (synthetic cache file) |
 | `loads/_test/test_sector_dg.py` | `Residential`/`Commercial` replace the stock PV with the `dgen` sector DG (sign, net load, cache unchanged, `dgen=False`); `Estimator` asks for it only for DG/net `enduse` (#76) | fast, offline (synthetic cache files, stubbed `dgen.DG`) |
+| `loads/_test/test_units.py` | `Units` county selection: whole-name match, independent cities, Connecticut, no match (#89) | offline (synthetic cache files), except `test_every_county`, which is `network` (Census, 51 small files) |
 | `loads/_test/test_floorarea.py` | `Floorarea` county selection, including one-row counties (#72) | fast, offline (synthetic cache file) |
 | `loads/_test/test_sector_overlap.py` | `Industry` + `Agriculture` count NAICS 11 energy once | fast, offline (synthetic source files) |
 | `loads/_test/test_estimator.py` | `Estimator` holdout, year handling and sampling | sampling and fold tests offline; the rest network (weather, stock data) |

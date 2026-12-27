@@ -99,6 +99,19 @@ https://github.com/eudoxys/wecc) instead of being built.
 
 	pytest test_archive.py
 
+Housing units test
+------------------
+
+`test_units.py` checks that `Units` gives each county its own Census housing
+units (issue #89): counties whose name starts another county's name,
+independent cities, Connecticut (by county, not planning region), and an
+error when a county has no Census row. These run offline on synthetic
+tables. The `network` test downloads the Census table of every state (51
+small files, about 30 seconds) and checks that the counties `fips` lists add
+up to each state's total.
+
+	pytest test_units.py
+
 Commercial unmatched load test
 ------------------------------
 
