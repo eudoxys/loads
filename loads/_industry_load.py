@@ -29,10 +29,9 @@ import warnings
 import numpy as np
 import pandas as pd
 
+from datacenters import Datacenters
 from fips import Counties
 import industry
-
-from loads import _industrial_datacenters
 
 _logger = logging.getLogger(__file__)
 
@@ -108,26 +107,13 @@ def sales_year(year:int) -> int:
             continue
     raise RuntimeError(f"no EIA-861 sales for {year=} or earlier")
 
-def datacenter_energy(year:int) -> pd.Series:
-    """@private Annual energy (MWh) by state of the data centers in the EIA-861
-    industrial sales of `year` (decision 4e, `loads._industrial_datacenters`)
-
-    A year after the last one in the table uses the last year. States without
-    a row have none known.
-    """
-    table = _industrial_datacenters.read()
-    first,last = table["year"].min(),table["year"].max()
-    if year < first:
-        _logger.warning(f"{year=}: no table of industrial-billed data centers before {first}, none taken out")
-    elif year > last:
-        _logger.debug(f"{year=}: using the industrial-billed data centers of {last}")
-    table = table[table["year"] == min(year,last)]
-    return table.groupby("state")["industrial_MWh"].sum().astype(float)
-
 def industrial_sales(year:int,share:float|dict[str,float]|None=None,datacenters:bool=True) -> pd.Series:
     """@private EIA-861 industrial sales by state (MWh) less the industrial-billed
     `public_services` water and wastewater energy (decision 4d) and data
     centers (decision 4e, unless `datacenters` is `False`)
+
+    The data centers are those of the year of the sales
+    (`datacenters.Datacenters.industrial_MWh`).
 
     States with no `public_services` data (outside CONUS and DC) are not
     reduced; a reduction larger than the sales leaves zero (logged).
@@ -135,7 +121,7 @@ def industrial_sales(year:int,share:float|dict[str,float]|None=None,datacenters:
     sales = industry.inventory.state_sales(year).astype(float)
     water = (water_energy()*water_shares(share)).reindex(sales.index).fillna(0.0)
     if datacenters:
-        servers = datacenter_energy(sales_year(year)).reindex(sales.index).fillna(0.0)
+        servers = Datacenters.industrial_MWh(sales_year(year)).reindex(sales.index).fillna(0.0)
     else:
         servers = pd.Series(0.0,index=sales.index)
     result = sales - water - servers

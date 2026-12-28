@@ -215,8 +215,8 @@ make docs                           # pdoc → ./docs (creates its own .venv)
   and wastewater energy, so the share that utilities bill as industrial
   isn't counted twice in `Total` (decision 4d; numbers and options in
   `loads/README.md`), and less the data centers that utilities bill as
-  industrial (`industrial_datacenters.csv`, `DATACENTERS`, decision 4e). The
-  `industry` catalog still scales to the full sales.
+  industrial (`datacenters.Datacenters.industrial_MWh`, `DATACENTERS`,
+  decision 4e). The `industry` catalog still scales to the full sales.
 - `Industrial`/`Agricultural` net load is not clipped and can be negative
   at midday where the industrial DG is large (decision 10d).
 - Data center load (`loads.datacenter.Datacenter`, DESIGN decision 21) is not
