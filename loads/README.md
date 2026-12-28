@@ -107,38 +107,18 @@ out), so the state scaling spread their energy over factories and farms, and
 
 `Industrial` and `Agricultural` are therefore scaled to the EIA-861 industrial
 sales less the industrial-billed water (above) and less the data centers in
-`industrial_datacenters.csv`. `Industrial.DATACENTERS = False` leaves them in.
+`datacenters.Datacenters.industrial_MWh`, for the year of the sales.
+`Industrial.DATACENTERS = False` leaves them in.
 
-### `industrial_datacenters.csv`
+### Source
 
-Source: EIA, *Form EIA-861 detailed data files*, 2018-2025,
-https://www.eia.gov/electricity/data/eia861/, read through `eia.Form861Sales`,
-2026-12-28. To rebuild it, run `python3 -m loads._industrial_datacenters`.
-
-Six utilities have one dominant data center customer. Its energy is the
-utility's sales less those of the other customers (GWh):
-
-| State | Utility (EIA number) | Data center | Other customers (MWh) | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 |
-|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| OK | Grand River Dam Authority (7490) | Google Pryor | 940,000 | 1,400 | 1,576 | 2,030 | 2,337 | 2,701 | 3,086 | 3,340 | 4,151 |
-| OR | Northern Wasco County PUD (13788) | Google The Dalles | 93,554 | 532 | 652 | 730 | 856 | 911 | 1,053 | 1,170 | 0 |
-| OR | Umatilla Electric Coop (19325) | Amazon | 722,797 | 1,432 | 1,914 | 2,682 | 3,791 | 4,785 | 0 | 0 | 0 |
-| SC | Berkeley Electric Coop (1613) | Google Berkeley County | 37,030 | 1,253 | 1,421 | 1,691 | 2,017 | 0 | 0 | 0 | 0 |
-| VA | Mecklenburg Electric Coop (12260) | Microsoft | 112,072 | 0 | 0 | 0 | 0 | 273 | 0 | 0 | 0 |
-| WY | Cheyenne Light Fuel & Power (3461) | Microsoft Cheyenne | 206,751 | 623 | 680 | 730 | 722 | 849 | 0 | 0 | 0 |
-| | **Total** | | | **5,240** | **6,243** | **7,863** | **9,722** | **9,519** | **4,139** | **4,510** | **4,151** |
-
-- Years with zero have no row. The customer is then in the commercial class
-  (for Mecklenburg before 2022, no such load was found).
-- The other customers' energy is the industrial sales after the class change
-  (1613, 3461, 12260, 19325) or before the campus opened (13788, 2005). For
-  7490 it is from Google's part of the utility's revenue, and commercial and
-  industrial sales are used together.
-- Columns: `year`, `state`, `utility_id` (EIA number), `utility`, `facility`,
-  `industrial_MWh`, `method`.
-- `datacenters/data/supplement.csv` is not used, because it holds the older part
-  of a campus at an earlier value once other buildings are listed separately.
-  The utility's sales include all buildings.
+The energy comes from `eudoxys/datacenters`: the sales of six utilities with one
+dominant data center customer, less those of their other customers (5.2 TWh in
+2018 and 9.5 TWh in 2022). The states are OK, OR, SC, VA (2022 only) and WY. The
+table by utility and year, its EIA-861 source, the method, and the command that
+builds it are in
+[`datacenters/data/README.md`](https://github.com/eudoxys/datacenters/blob/main/datacenters/data/README.md).
+The table was in this package until #94.
 
 ### Effect
 
