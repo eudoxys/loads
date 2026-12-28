@@ -85,6 +85,7 @@ def sources(tmp_path,monkeypatch):
     monkeypatch.setattr(industry,"Inventory",_FakeInventory)
     monkeypatch.setattr(industry,"QPC",_FakeQPC)
     monkeypatch.setattr(industry.inventory,"state_sales",_fake_state_sales)
+    monkeypatch.setattr(industry_load,"sales_year",lambda year: year)
     monkeypatch.setattr(industry_load,"_INVENTORY",{})
     monkeypatch.setattr(industry_load,"_QPC",{})
     monkeypatch.setattr(industry_load,"_REFRESHED",set())
@@ -287,3 +288,79 @@ def test_water_deduction_clipped(sources,monkeypatch): # pylint: disable=unused-
     """A deduction larger than the sales leaves zero"""
     monkeypatch.setattr(industry.inventory,"state_sales",lambda year: pd.Series({"CA":1.0}))
     assert industry_load.industrial_sales(2018)["CA"] == 0.0
+
+# --- data centers billed as industrial (issue #92, decision 4e) ------------------
+
+DATACENTER_MWH = 2e7
+"""Synthetic industrial-billed data center energy of CA in 2019 (MWh)"""
+
+@pytest.fixture
+def datacenters(sources,monkeypatch): # pylint: disable=unused-argument
+    """Synthetic table: CA in 2018 and 2019, NV never"""
+    table = pd.DataFrame({"year":[2018,2019,2019],"state":"CA",
+        "industrial_MWh":[1e7,DATACENTER_MWH-5e6,5e6]})
+    monkeypatch.setattr(industry_load._industrial_datacenters,"read",lambda: table)
+
+def test_datacenter_deduction(datacenters): # pylint: disable=unused-argument
+    """Data centers come out of the sales of their state only, for the year of the sales"""
+    for year,energy in ((2018,1e7),(2019,DATACENTER_MWH)):
+        with_,without = (industry_load.industrial_sales(year,datacenters=x) for x in (False,True))
+        assert (with_-without)["CA"] == pytest.approx(energy)
+        assert (with_-without)["NV"] == 0.0
+
+def test_datacenter_energy_years(datacenters,caplog): # pylint: disable=unused-argument
+    """The last year holds after the table; before it nothing is taken out, with a warning"""
+    assert industry_load.datacenter_energy(2030)["CA"] == DATACENTER_MWH
+    assert not caplog.records
+    assert industry_load.datacenter_energy(2017).empty
+    assert "before 2018" in caplog.text
+
+def test_datacenter_deduction_uses_the_sales_year(datacenters,monkeypatch): # pylint: disable=unused-argument
+    """Sales that fall back to an earlier year are reduced by that year's data centers"""
+    monkeypatch.setattr(industry_load,"sales_year",lambda year: 2018)
+    with_,without = (industry_load.industrial_sales(2019,datacenters=x) for x in (False,True))
+    assert (with_-without)["CA"] == pytest.approx(1e7)
+
+def test_datacenter_deduction_clipped(datacenters,monkeypatch,caplog): # pylint: disable=unused-argument
+    """A deduction larger than the sales leaves zero, with a warning"""
+    monkeypatch.setattr(industry.inventory,"state_sales",lambda year: pd.Series({"CA":1.5e7,"NV":5e6}))
+    assert industry_load.industrial_sales(2019,share=0.0)["CA"] == 0.0
+    assert "CA" in caplog.text and "NV" not in caplog.text
+
+def test_datacenter_setting(datacenters,monkeypatch): # pylint: disable=unused-argument
+    """`DATACENTERS=False` restores the scaling, is inherited, and is not cached"""
+    reduced = {x:x(STATE,COUNTY,dgen=False)["elec_total_MW"].sum() for x in (Industrial,Agricultural)}
+    monkeypatch.setattr(Industrial,"DATACENTERS",False)
+    for cls,value in reduced.items():
+        full = cls(STATE,COUNTY,dgen=False)["elec_total_MW"].sum()
+        assert value == pytest.approx(full*(1-1e7/SALES_MWH),rel=1e-5)
+        table = cls.table(STATE,2018).loc[COUNTY,"elec_total_MW"]
+        assert table == pytest.approx(full/8760,rel=1e-5)
+    monkeypatch.setattr(Industrial,"DATACENTERS",True)
+    for cls,value in reduced.items():
+        assert cls(STATE,COUNTY,dgen=False)["elec_total_MW"].sum() == pytest.approx(value)
+
+def test_datacenter_table():
+    """The checked-in table matches its definition and the Oregon total of #92"""
+    module = industry_load._industrial_datacenters
+    table = module.read()
+    assert list(table.columns) == module.COLUMNS
+    assert (table["industrial_MWh"] > 0).all()
+    assert not table.duplicated(["year","utility_id"]).any()
+    for utility,(state,facility,(first,last),_,method) in module.UTILITIES.items():
+        rows = table[table["utility_id"] == utility]
+        assert list(rows["year"]) == list(range(first,last+1))
+        assert set(rows["state"]) == {state} and set(rows["facility"]) == {facility}
+        assert set(rows["method"]) == {method}
+    assert industry_load.datacenter_energy(2018)["OR"] == pytest.approx(1.964e9/1e3,rel=1e-3)
+
+@pytest.mark.network
+def test_datacenter_table_from_eia(monkeypatch):
+    """One year of the table is rebuilt from the EIA-861 sales (downloads one file)"""
+    module = industry_load._industrial_datacenters
+    monkeypatch.setattr(module,"UTILITIES",{x:(y[0],y[1],(2022,2022),*y[3:])
+        for x,y in module.UTILITIES.items() if y[2][0] <= 2022 <= y[2][1]})
+    table = module.read()
+    expected = table[table["year"] == 2022].set_index("utility_id")["industrial_MWh"].sort_index()
+    result = module.compile_table().set_index("utility_id")["industrial_MWh"].sort_index()
+    pd.testing.assert_series_equal(result,expected,check_dtype=False)

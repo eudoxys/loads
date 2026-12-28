@@ -159,7 +159,7 @@ def series(
     columns (default `schema.ESTIMATOR_WEATHER`) and `column`;
     `mode="training"` returns `training()`. `column` must be one of
     `schema.PREDICTABLE_TARGETS`, which maps it to the `Estimator`
-    `sectors` and `enduse`. The total columns include the large data centers
+    `sectors` and `enduse`. The total columns include the listed data centers
     of each year, also returned in `elec_datacenter_MW`. With `keep_actuals` (the `Estimator` default)
     2018 hours hold the 2018 sector loads instead of the estimate.
 
@@ -279,7 +279,7 @@ def county_loads(
             elif s not in schema.WEATHER_DRIVEN_SECTORS:
                 out[col] = float(ref[col].mean()) if col in ref.columns else 0.0
         notes.append("industrial/agricultural/transportation set to their 2018 training mean")
-        notes.append("elec_datacenter_MW from loads.Datacenter for each year (large facilities only)")
+        notes.append("elec_datacenter_MW from loads.Datacenter for each year (listed facilities only)")
         if total == "sum":
             out["elec_total_MW"] = out[list(schema.SECTOR_COLUMNS)].sum(axis=1)
 

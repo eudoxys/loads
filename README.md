@@ -172,8 +172,8 @@ which outputs
     dtype: float64
 
 `Total` only sums the sectors: it has no weather, distributed generation or
-net load columns and does not predict other years. The large data centers of
-[`datacenters`](https://www.eudoxys.com/datacenters) are zero in 2018;
+net load columns and does not predict other years. The data centers listed in
+[`datacenters`](https://www.eudoxys.com/datacenters) are a sector (none in Alameda);
 `Estimator` adds the load of those operating in each year it estimates, and
 `Datacenter("VA","Prince William",year=2024)` gives the load alone.
 

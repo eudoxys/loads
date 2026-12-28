@@ -11,13 +11,15 @@ The training data is the sum of the `EstimatorConfig.sectors` loads for
 the county's `public_services` load except transit and `transportation` is
 the `public_services` electric transit, the same sectors as
 `loads.total.Total` (DESIGN decision 3c), so the default `elec_total_MW`
-training data equals `Total`'s `elec_total_MW`. `public_services` has no
+training data equals `Total`'s `elec_total_MW` less its
+`elec_datacenter_MW`. `public_services` has no
 non-electric load and no end-use breakdown, so it is not added to the other
 enduses, where `transportation` is zero.
 
-The `datacenter` sector is the county's large data center load
+The `datacenter` sector is the county's load of listed data centers
 (`loads.datacenter.Datacenter`, DESIGN decision 21). It is not predicted:
-there is none in 2018 to train on. The load of each target year is added to
+it changes with the facilities and not with the 2018 pattern, so it is left
+out of the training data. The load of each target year (2018 included) is added to
 the prediction (or to every sample), with cooling that follows that year's
 weather, and is also returned in the column `elec_datacenter_MW` (or
 `nonelec_datacenter_MW`, zero, for a non-electric `enduse`). To leave data

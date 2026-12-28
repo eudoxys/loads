@@ -215,7 +215,8 @@ EIA retail sales are delivered energy net of behind-the-meter solar for
 many customers; decide whether to match `elec_total_MW` or `elec_net_MW`
 and say which. `Industrial` + `Agricultural` state totals equal EIA-861
 industrial sales less `WATER_SHARE` (0.5) × the state's `public_services`
-water and wastewater energy by construction (gross of the industrial DG,
+water and wastewater energy and the industrial-billed data centers
+(`Industrial.DATACENTERS`) by construction (gross of the industrial DG,
 which their `elec_net_MW` subtracts); their county split is the 2014
 inventory's.
 

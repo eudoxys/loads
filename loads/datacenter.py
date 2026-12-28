@@ -1,6 +1,6 @@
 """Data center load data accessor
 
-Provides the hourly load of the large data centers of a county from the
+Provides the hourly load of the listed data centers of a county from the
 `datacenters` package (https://www.eudoxys.com/datacenters), in the columns of
 the other sector classes. `loads.total.Total` and
 `loads.estimator.Estimator` add this load as the `datacenter` sector (DESIGN
@@ -35,18 +35,19 @@ which outputs
 
     county
     Chesterfield       27.0
-    Henrico            94.0
-    Loudoun             0.0
+    Henrico           194.0
+    Loudoun           374.7
+    Mecklenburg       114.0
     Prince William    172.0
     Name: elec_total_MW, dtype: float64
 
 Caveats
 -------
 
-  - Only the facilities in the `datacenters` inventory are included: large
-    AI data centers with more than 75 MW of current or planned IT power.
-    County loads are lower bounds. The inventory has no operating facility in
-    2018-2020 and 48 MW in 2021 and 2022.
+  - Only the facilities listed in the `datacenters` inventory are included,
+    so county loads are lower bounds: many sites, some of them large, are not
+    listed because no public power data was found. The listed IT load of all
+    counties is 1,602 MW in 2018, 4,092 MW in 2023 and 10,817 MW in 2025.
 
   - Years before `datacenters.Datacenters.FIRST_YEAR` (2018) have zero load.
 
@@ -71,7 +72,7 @@ from fips import States, Counties
 _logger = logging.getLogger(__file__)
 
 class Datacenter(pd.DataFrame):
-    """County data center load data frame"""
+    """Hourly load of the listed data centers of a county"""
 
     YEAR = 2018
     """Default year (the reference year of the other sectors)"""

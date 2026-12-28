@@ -51,7 +51,7 @@ def test_cooling(monkeypatch):
 
 @pytest.mark.parametrize("state,county,year",[
     ("CA","Alameda",2025), # no facility
-    ("VA","Loudoun",2024), # facility not operating yet
+    ("TX","Bexar",2018), # listed, not operating yet
     ("VA","Prince William",2015), # before the inventories
     ])
 def test_zero(monkeypatch,state,county,year):
@@ -62,9 +62,14 @@ def test_zero(monkeypatch,state,county,year):
     data = Datacenter(state,county,year=year)
     assert (data == 0).all().all() and len(data) == (8784 if year == 2024 else 8760)
 
-def test_reference_year_has_none():
-    """No county has a data center load in the training year (Total, Estimator training)"""
-    assert (Datacenter.table(year=Total.TRAINING_YEAR,weather=False)["elec_total_MW"] == 0).all()
+def test_table():
+    """The county table has every listed county, with the load of `Datacenter`"""
+    year = Total.TRAINING_YEAR
+    table = Datacenter.table(year=year,weather=False)["elec_total_MW"]
+    assert np.isclose(table.sum(),Datacenters(year=year,weather=False)["elec_total_MW"].sum())
+    state,county = table.idxmax() # listed sites operate in 2018 (issue #92)
+    assert np.allclose(Datacenter(state,county,year=year,weather=False)["elec_total_MW"],table.max())
+    assert table.max() > 0
 
 def test_invalid_county():
     """Invalid counties are refused, as by the other sectors"""
@@ -80,7 +85,7 @@ def test_total_adds_datacenters_after_the_cache(monkeypatch,tmp_path):
     index = pd.date_range("2018-01-01",periods=24,freq="1h",tz="UTC",name="timestamp")
     others = [f"elec_{x}_MW" for x in Total.SECTORS if x != "datacenter"]
     frame = pd.DataFrame({**{x:1.0 for x in others},"elec_total_MW":float(len(others))},index=index)
-    path = Cache(package="loads",version=7,path=["CA","Alameda","T_elec_1h_sectors.csv.gz"]).pathname
+    path = Cache(package="loads",version=8,path=["CA","Alameda","T_elec_1h_sectors.csv.gz"]).pathname
     frame.to_csv(path)
     monkeypatch.setattr(total_module,"Datacenter",
         lambda state,county,year:pd.DataFrame({"elec_total_MW":2.0},index=index))
@@ -102,7 +107,7 @@ def _january(year):
 
 @pytest.fixture
 def offline(monkeypatch):
-    """Synthetic weather, training data and data centers (none in 2018)"""
+    """Synthetic weather, training data and data centers (50 MW in 2018)"""
     calls = []
     def sectors(cls,sectors,state,county,enduse,public_services=True):
         x = _january(2018)
@@ -110,7 +115,7 @@ def offline(monkeypatch):
     def datacenter(state,county,*,year,weather):
         calls.append((year,weather))
         index = _january(year).index
-        load = 0.0 if year == 2018 else 100.0*(year-2018)
+        load = 50.0 if year == 2018 else 100.0*(year-2018)
         return pd.DataFrame({"elec_total_MW":load,"elec_cooling_MW":load/10},index=index)
     monkeypatch.setattr(estimator_module,"Weather",lambda state,county,year:_january(year))
     monkeypatch.setattr(Estimator,"_load_sectors",classmethod(sectors))
@@ -122,7 +127,7 @@ WITHOUT = [x for x in estimator_module.SECTORS if x != "datacenter"]
 
 def test_estimator_adds_datacenters(offline):
     """The load of each year is added to the prediction; leaving the sector out restores it"""
-    for year,load in ((2018,0.0),(2020,200.0),(2021,300.0)):
+    for year,load in ((2018,50.0),(2020,200.0),(2021,300.0)):
         data = Estimator("Warren IA",[year],config=EstimatorConfig(**FIT))
         base = Estimator("Warren IA",[year],config=EstimatorConfig(**FIT,sectors=WITHOUT))
         assert list(data.columns) == ["temperature_degF","humidity_pc","elec_datacenter_MW","elec_total_MW"]

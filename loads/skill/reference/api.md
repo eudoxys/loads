@@ -52,16 +52,18 @@ distributed generation.
   CONUS and DC **[tested]**. The `nonelec_` columns don't change
   (`nonelec_transportation_MW` is 0).
 - `{fuel}_datacenter_MW` is `Datacenter(state, county, year=2018)`, zero in
-  every county **[tested]**; it is added after the cache is read.
+  most counties (listed sites operate in 21) **[tested]**; it is added after
+  the cache is read.
 - Not calibrated to EIA or any reported total.
-- Cached as `loads/7/{state}/{county}/T_{fuel}_1h_sectors.csv.gz`; built
+- Cached as `loads/8/{state}/{county}/T_{fuel}_1h_sectors.csv.gz`; built
   from the cached `Residential`, `Commercial`, `Industrial` and
   `Agricultural` frames and `public_services` (package data).
 
 Fetches: ResStock/ComStock (OEDI S3), Census housing units, OpenEI floor
 area, the `industry` sources (NLR #97 inventory, EIA-861 industrial sales,
 Census QPC) and the NLR #97 non-electric energy of the deprecated modules.
-No weather, so no NSRDB credentials.
+No weather, so no NSRDB credentials, except the 2018 weather of a county with
+a listed data center.
 
 Class attributes worth knowing: `TRAINING_YEAR = 2018`, `SECTORS`,
 `FUELS`, `COLUMNS` (electric column descriptions), `CACHEDIR`,
@@ -148,13 +150,17 @@ manufacturing, flat otherwise) rotated onto UTC hours. NAICS 11 is
   `nonelec_total_MW`, indexed by `county` (by `state, county` without
   `state`) **[tested]**. The CLI prints it for `-D industrial` or
   `-D agricultural` without `-C` **[tested]**.
-- Cached without DG as `loads/2/{state}/{county}/{I|A}_{year}.csv.gz`.
+- Cached without DG as `loads/3/{state}/{county}/{I|A}_{year}.csv.gz`.
 - The EIA industrial sales are first reduced by `Industrial.WATER_SHARE`
   (default `None` = 0.5, an assumption) × the state's `public_services`
   water supply + wastewater energy, so the water that utilities bill as
   industrial isn't counted again in `Total` (decision 4d) **[tested]**. A
   float or `{state: share}` dict overrides it (and the result is not
   cached). `public_services` is not changed.
+- They are also reduced by the data centers found in the industrial sales of
+  six utilities (OK, OR, SC, VA, WY; 5.2 TWh in 2018), which `Datacenter`
+  supplies (decision 4e) **[tested]**. A lower limit: others may remain.
+  `Industrial.DATACENTERS = False` leaves them in (not cached).
 
 Fetches: `data.nlr.gov` (#97 inventory), EIA-861 annual sales, Census QPC
 (manufacturing only), the deprecated modules' #97 files; with `dgen`, EIA
@@ -193,13 +199,13 @@ Datacenter(state: str, county: str, *, year: int | list[int] = None, weather=Non
 Datacenter.table(state=None, year=None, weather=None)   # annual averages by county
 ```
 
-Hourly load of the large data centers of a county (`eudoxys/datacenters`,
+Hourly load of a county's listed data centers (`eudoxys/datacenters`,
 `DESIGN.md` decision 21), in the `Industrial` columns, for each `year`
-(default 2018, when it is zero): flat IT load at reported power
+(default 2018): flat IT load at reported power
 (`LOAD_FACTOR = 1.0`) plus overhead in `elec_baseload_MW`, and cooling from
 the county's NSRDB weather in `elec_cooling_MW`. `weather=False` gives the
-IT load only. Only tracked facilities with more than 75 MW of current or
-planned IT power, so a lower bound. A county with none operating gives zeros
+IT load only. Only facilities listed in `datacenters`, so a lower bound: large
+sites without public power data are missing. A county with none operating gives zeros
 and reads no weather **[tested]**. Years after 2025 use the planned power, so
 this, not `Estimator`, gives future data center load.
 
@@ -255,7 +261,8 @@ The prediction API (`DESIGN.md` decision 20), one string location
 `public_services=True` (default) and `enduse` `elec_total_MW` or
 `elec_net_MW`, `commercial` includes the `public_services` load except
 transit and `transportation` is the transit, as in `Total` (decision 3c),
-so the default training data equals `Total`'s `elec_total_MW`
+so the default training data equals `Total`'s `elec_total_MW` less its
+`elec_datacenter_MW`
 **[tested]**. For any other `enduse` (`nonelec_*`, `elec_baseload_MW`,
 ...) nothing is added and `transportation` is zero. An unknown sector
 raises `EstimatorError`.

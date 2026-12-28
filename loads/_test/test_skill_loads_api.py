@@ -95,7 +95,7 @@ def test_total_sums_sectors_only(monkeypatch, tmp_path):
     assert list(non.columns) == [c.replace("elec_", "nonelec_") for c in schema.TOTAL_COLUMNS]
     assert np.allclose(non["nonelec_total_MW"], 17.0)  # public_services has no non-electric load
     assert (non["nonelec_transportation_MW"] == 0).all()
-    # DESIGN.md decision 21: data centers are a sector, zero in 2018
+    # DESIGN.md decision 21: data centers are a sector, zero in a county with none listed
     assert (out["elec_datacenter_MW"] == 0).all() and (non["nonelec_datacenter_MW"] == 0).all()
     with pytest.raises(ValueError, match="fuel"):
         loads.Total("CA", "Alameda", fuel="gas")

@@ -5,8 +5,8 @@ the [`industry`](https://www.eudoxys.com/industry) package: the county's
 electricity by NAICS code (`industry.Inventory`, the [NREL US County-Level
 Industrial Energy Use](https://data.nrel.gov/submissions/97) inventory scaled
 so that each state's total equals the year's EIA-861 industrial retail
-sales less the water and wastewater energy reported as industrial, see
-below), shaped hour by hour with the NAICS load shapes of `industry.LoadShape`
+sales less the water, wastewater and data center energy reported as
+industrial, see below), shaped hour by hour with the NAICS load shapes of `industry.LoadShape`
 (Census QPC operating schedules for manufacturing, continuous operation
 otherwise). NAICS 11 (agriculture, forestry, fishing and hunting) is left
 out; `loads.agricultural.Agricultural` reports it, so `loads.total.Total`
@@ -74,7 +74,8 @@ Caveats
   - Every NAICS code of the inventory other than NAICS 11 is included,
     including codes that the `industry` catalog leaves out (e.g.,
     construction), so that the state total of `Industrial` and
-    `Agricultural` is the EIA-861 industrial retail sales of the year.
+    `Agricultural` is the EIA-861 industrial retail sales of the year less
+    the deductions below.
 
   - Loads do not respond to weather: cooling and heating are zero.
 
@@ -106,6 +107,14 @@ Caveats
     `public_services`; at most it is half the state's water energy, which is
     about 3% of the median state's industrial sales (9.5% in CA). See
     `loads/README.md`.
+
+  - Some utilities also report data centers as industrial. The inventory
+    has none, and `loads.datacenter.Datacenter` supplies them, so the data
+    centers found in the EIA-861 industrial sales of six utilities (OK, OR,
+    SC, VA, WY; 5.2 TWh in 2018) are taken out of their states' sales before
+    the scaling (issue #92, DESIGN decision 4e). Other utilities may have
+    some, so the deduction is a lower limit. `DATACENTERS=False` leaves them
+    in. See `loads/README.md`.
 
 References
 ----------
@@ -170,6 +179,12 @@ class Industrial(pd.DataFrame):
     `loads._industry_load.DEFAULT_WATER_SHARE` (0.5, an assumption). With any
     setting other than `None` the hourly load is not cached."""
 
+    DATACENTERS = True
+    """Take the data centers that utilities report as industrial in EIA-861
+    out of each state's EIA industrial sales before the inventory is scaled
+    (DESIGN decision 4e). With `False` they are left in, spread over the
+    industrial and agricultural codes, and the hourly load is not cached."""
+
     def __init__(self,
         state:str,
         county:str,
@@ -205,7 +220,7 @@ class Industrial(pd.DataFrame):
         Description
         -----------
 
-        The load without DG is cached in `loads/2/ST/COUNTY/{code}_{year}.csv.gz`
+        The load without DG is cached in `loads/3/ST/COUNTY/{code}_{year}.csv.gz`
         (`I` industrial, `A` agricultural). With `dgen` the DG is applied
         after the cache is read: `elec_dg_MW` is the `industrial` DG of
         `dgen.DG(state,county,year)` times the sector's share of the
@@ -228,14 +243,14 @@ class Industrial(pd.DataFrame):
 
     @classmethod
     def _gross(cls,state:str,county:str,year:int,refresh:bool=False) -> pd.DataFrame:
-        """@private Cached load without DG (not cached unless `WATER_SHARE` is `None`)"""
-        if cls.WATER_SHARE is not None:
-            _logger.debug(f"{cls.WATER_SHARE=}: {state=} {county=} {year=} not cached")
+        """@private Cached load without DG (cached only with the default deductions)"""
+        if cls.WATER_SHARE is not None or cls.DATACENTERS is not True:
+            _logger.debug(f"{cls.WATER_SHARE=} {cls.DATACENTERS=}: {state=} {county=} {year=} not cached")
             return county_load(state,county,year,cls.AGRICULTURAL,refresh=refresh,
-                share=cls.WATER_SHARE)
+                share=cls.WATER_SHARE,datacenters=cls.DATACENTERS)
         if cls.CACHEDIR:
             Cache.CACHEDIR = cls.CACHEDIR
-        cache = Cache(package="loads",version=2,path=[state,county,f"{cls.CODE}_{year}.csv.gz"])
+        cache = Cache(package="loads",version=3,path=[state,county,f"{cls.CODE}_{year}.csv.gz"])
         data = None
         if not refresh and cache.download():
             try:
@@ -284,7 +299,7 @@ class Industrial(pd.DataFrame):
         if state is not None:
             assert state in States()["ST"].values, f"{state=} is not valid"
         return county_table(cls.YEAR if year is None else year,cls.AGRICULTURAL,
-            state=state,refresh=refresh,share=cls.WATER_SHARE)
+            state=state,refresh=refresh,share=cls.WATER_SHARE,datacenters=cls.DATACENTERS)
 
     @classmethod
     def share(cls,state:str,county:str,year:int=None) -> float:
