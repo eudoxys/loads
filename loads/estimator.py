@@ -15,6 +15,15 @@ training data equals `Total`'s `elec_total_MW`. `public_services` has no
 non-electric load and no end-use breakdown, so it is not added to the other
 enduses, where `transportation` is zero.
 
+The `datacenter` sector is the county's large data center load
+(`loads.datacenter.Datacenter`, DESIGN decision 21). It is not predicted:
+there is none in 2018 to train on. The load of each target year is added to
+the prediction (or to every sample), with cooling that follows that year's
+weather, and is also returned in the column `elec_datacenter_MW` (or
+`nonelec_datacenter_MW`, zero, for a non-electric `enduse`). To leave data
+centers out, leave `datacenter` out of `EstimatorConfig.sectors`. The holdout
+test does not include it.
+
 When `EstimatorConfig.log` is `True`, the fit and predict operations use the
 logarithm of the specified `EstimatorConfig.enduse` field.
 
@@ -83,19 +92,19 @@ The following estimates the 2025 total load for Alameda county in California
 
 which returns the data frame
 
-                               temperature_degF  humidity_pc  elec_total_MW
+                               temperature_degF  humidity_pc  elec_datacenter_MW  elec_total_MW
     timestamp
-    2025-01-01 00:00:00+00:00              48.2         79.7            NaN
-    2025-01-01 01:00:00+00:00              45.7         80.4            NaN
-    2025-01-01 02:00:00+00:00              43.9         85.2            NaN
-    2025-01-01 03:00:00+00:00              43.9         87.2    1759.426695
-    2025-01-01 04:00:00+00:00              44.6         87.1    1693.784783
-    ...                                     ...          ...            ...
-    2025-12-31 19:00:00+00:00              50.9         92.1    1939.106300
-    2025-12-31 20:00:00+00:00              51.4         93.8    1946.028093
-    2025-12-31 21:00:00+00:00              51.6         95.6    1898.594983
-    2025-12-31 22:00:00+00:00              51.1         98.1    1801.262508
-    2025-12-31 23:00:00+00:00              50.7         98.3    1729.475156
+    2025-01-01 00:00:00+00:00              48.2         79.7                 0.0            NaN
+    2025-01-01 01:00:00+00:00              45.7         80.4                 0.0            NaN
+    2025-01-01 02:00:00+00:00              43.9         85.2                 0.0            NaN
+    2025-01-01 03:00:00+00:00              43.9         87.2                 0.0    1759.426695
+    2025-01-01 04:00:00+00:00              44.6         87.1                 0.0    1693.784783
+    ...                                     ...          ...                 ...            ...
+    2025-12-31 19:00:00+00:00              50.9         92.1                 0.0    1939.106300
+    2025-12-31 20:00:00+00:00              51.4         93.8                 0.0    1946.028093
+    2025-12-31 21:00:00+00:00              51.6         95.6                 0.0    1898.594983
+    2025-12-31 22:00:00+00:00              51.1         98.1                 0.0    1801.262508
+    2025-12-31 23:00:00+00:00              50.7         98.3                 0.0    1729.475156
 
 The following obtains only the residential and commercial building loads
 
@@ -169,8 +178,8 @@ area used by `loads.residential` and `loads.commercial`, and the
 `eudoxys/industry` industrial and agricultural inventory scaled to EIA-861
 2018 industrial sales and shaped by NAICS code, and the `public_services` load
 in commercial and transportation, as `loads.total.Total` has it), so
-predictions for other years only reflect differences in weather and the
-calendar.
+predictions for other years only reflect differences in weather, the
+calendar and the data centers operating in the year.
 
 3. `EstimatorConfig.outlier_regularizer` is a class attribute rather than
 `NamedTuple` fields, so they cannot be changed with the `EstimatorConfig`
@@ -184,6 +193,7 @@ See also
 - `loads.commercial.Commercial`
 - `loads.industrial.Industrial`
 - `loads.agricultural.Agricultural`
+- `loads.datacenter.Datacenter`
 """
 
 # python imports
@@ -204,6 +214,7 @@ from loads.residential import Residential
 from loads.commercial import Commercial
 from loads.industrial import Industrial
 from loads.agricultural import Agricultural
+from loads.datacenter import Datacenter
 from loads.total import Total
 
 VERBOSE = False
@@ -251,7 +262,7 @@ WEATHER_CONFIG = {
 }
 """Default configuration for exogenous weather variables"""
 
-SECTORS = ["residential","commercial","industrial","agricultural","transportation"]
+SECTORS = ["residential","commercial","industrial","agricultural","transportation","datacenter"]
 """Valid load sectors (`EstimatorConfig.sectors`), the sectors of
 `loads.total.Total`"""
 
@@ -285,10 +296,11 @@ class EstimatorConfig(NamedTuple):
     harmonics:list[int]=(3,3,8) # year, week, day
     """Yearly, weekly, and daily harmonics to use"""
 
-    sectors:list[str] = ["residential","commercial","industrial","agricultural","transportation"]
+    sectors:list[str] = ["residential","commercial","industrial","agricultural","transportation","datacenter"]
     """Load sectors to include (see `SECTORS`); `commercial` and
     `transportation` include the `public_services` load when
-    `public_services` is `True`"""
+    `public_services` is `True`; `datacenter` is added to the prediction
+    instead of being trained on"""
 
     enduse:str = "elec_total_MW" # output variable
     """Enduse aggregate to use"""
@@ -457,7 +469,9 @@ class Estimator(pd.DataFrame):
         Returns
         -------
         The data frame contains the `EstimatorConfig.weather` columns and the
-        `EstimatorConfig.enduse` column for every hour of the requested years
+        `EstimatorConfig.enduse` column for every hour of the requested years,
+        and the part of it that is data center load in `elec_datacenter_MW`
+        when `EstimatorConfig.sectors` has `datacenter`,
         (or the `sample_0`, `sample_1`, etc. columns instead of `enduse` when
         `EstimatorConfig.samples > 1` and `EstimatorConfig.percentile` is
         `None`) or, when `years` is `None`, the 2018 weather columns with the
@@ -473,6 +487,8 @@ class Estimator(pd.DataFrame):
         if config is None:
             config = EstimatorConfig()
         samples = self._check_samples(config,years)
+        if set(config.sectors) == {"datacenter"}:
+            raise EstimatorError("data center load is not predicted: use loads.datacenter.Datacenter")
 
         # make TSGAM configuration from config
         _config = self._estimator_config(config)
@@ -605,6 +621,12 @@ class Estimator(pd.DataFrame):
             if REFERENCE_YEAR in years and config.keep_actuals:
                 for column in Y.columns:
                     Y.loc[reference.index,column] = backward(reference[config.enduse])
+
+            # add the data center load of each year (DESIGN decision 21)
+            if "datacenter" in config.sectors:
+                load = self._datacenters(state,county,years,config.enduse).reindex(Y.index)
+                Y = Y.add(load,axis=0)
+                Y.insert(0,f"{config.enduse.split('_',maxsplit=1)[0]}_datacenter_MW",load)
 
             # compile final dataframe
             data = pd.concat([X,Y],axis=1)
@@ -774,6 +796,10 @@ class Estimator(pd.DataFrame):
                 if public:
                     load = cls._public_services(state,county,index)
                     data[enduse] += load["elec_transportation_MW"]
+            case "datacenter": # added to the prediction, not trained on (decision 21)
+                index = pd.date_range(f"{REFERENCE_YEAR}-01-01",f"{REFERENCE_YEAR+1}-01-01",
+                    freq="1h",inclusive="left",tz="UTC",name="timestamp")
+                data = pd.DataFrame({enduse:0.0},index=index)
             case _:
                 raise EstimatorError(f"{sector=} is not a valid load sector")
 
@@ -795,6 +821,21 @@ class Estimator(pd.DataFrame):
         `public_services` does not cover).
         """
         return Total._public_services(state,county,index) # pylint: disable=protected-access
+
+    @classmethod
+    def _datacenters(cls,
+        state:str,
+        county:str,
+        years:list[int],
+        enduse:str,
+        ) -> pd.Series:
+        """@private Hourly `enduse` load of the county's data centers
+
+        The cooling uses the NSRDB weather of each year, as the prediction
+        does. Enduses that `loads.datacenter.Datacenter` doesn't have are zero.
+        """
+        data = pd.concat([Datacenter(state,county,year=year,weather=year) for year in years])
+        return data[enduse] if enduse in data.columns else pd.Series(0.0,index=data.index)
 
 if __name__ == '__main__':
 

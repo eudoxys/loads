@@ -2,7 +2,7 @@
 """Electric loads data accessor
 
 Outputs the load data of a county for the residential, commercial,
-industrial, and agricultural sectors, the county weather, or the total load
+industrial, and agricultural sectors and data centers, the county weather, or the total load
 by sector (`loads.total.Total`, the default dataset).
 
 For the residential and commercial datasets, two types of data frame are
@@ -71,7 +71,8 @@ To plot the Alameda County CA 2018 electric loads by sector, the command
     loads plot -S=CA -C=Alameda
 
 displays an area plot of `elec_residential_MW`, `elec_commercial_MW`,
-`elec_industrial_MW`, `elec_agricultural_MW`, and `elec_transportation_MW`
+`elec_industrial_MW`, `elec_agricultural_MW`, `elec_transportation_MW`,
+and `elec_datacenter_MW`
 (and `elec_dg_MW` with `-G`). Use `-o FILE` to save the plot to a file
 instead.
 
@@ -95,9 +96,15 @@ Caveats
     managing the cache data).
 
   - The `total` dataset always returns the 2018 sector loads, so `-Y` has
-    no effect on it. The year is used by the `weather`, `industrial` and
-    `agricultural` datasets (the `industrial` and `agricultural` default is
-    2018).
+    no effect on it. The year is used by the `weather`, `industrial`,
+    `agricultural` and `datacenter` datasets (the default of the load
+    datasets is 2018).
+
+  - The `datacenter` dataset prints the hourly county load with `-C`
+    (`loads.datacenter.Datacenter`), and otherwise a table of the average
+    load of every county with a tracked data center
+    (`Datacenter.table`). There is no operating data center in the inventory
+    before 2021, so use `-Y`. The cooling load needs NSRDB weather.
 
   - The `industrial` and `agricultural` datasets print the hourly county
     load with `-C` (`loads.industrial.Industrial`,
@@ -127,6 +134,7 @@ from weather import Weather
 from loads.agricultural import Agricultural
 from loads.commercial import Commercial
 from loads.comstock import COMstock
+from loads.datacenter import Datacenter
 from loads.industrial import Industrial
 from loads.residential import Residential
 from loads.resstock import RESstock
@@ -180,7 +188,7 @@ def main(*args:list[str],**kwargs:dict[str,str]) -> int:
         parser.add_argument("-S","--state")
         parser.add_argument("-C","--county")
         parser.add_argument("-D","--dataset",
-            choices=["residential","commercial","industrial","agricultural","weather","total"],
+            choices=["residential","commercial","industrial","agricultural","datacenter","weather","total"],
             default="total"
             )
         parser.add_argument("-Y","--year",
@@ -296,6 +304,12 @@ def _getdata(args):
                 kwargs = source.makeargs(**vars(args))
                 data = source(**kwargs)
 
+        case "datacenter":
+            if args.county is None: # state-wide (or national) table of county averages
+                data = Datacenter.table(state=args.state,year=args.year)
+            else:
+                data = Datacenter(**Datacenter.makeargs(**vars(args)))
+
         case "weather":
             kwargs = Weather.makeargs(**vars(args))
             data = Weather(**kwargs)
@@ -380,7 +394,7 @@ def _plot(args,data):
             pd.options.display.max_columns = None
             pd.options.display.width = None
             columns = ["elec_residential_MW","elec_commercial_MW","elec_industrial_MW",
-                "elec_agricultural_MW","elec_transportation_MW"]
+                "elec_agricultural_MW","elec_transportation_MW","elec_datacenter_MW"]
             if "elec_dg_MW" in data.columns:
                 columns.append("elec_dg_MW")
             data[columns].plot(

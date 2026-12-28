@@ -174,6 +174,31 @@ sector is the transit (DESIGN decision 3c). The load is added only for the
 equals `Total`'s `elec_total_MW` in every hour (Alameda CA, 2018: 13,528.5
 GWh, of which 2,487.9 GWh is `public_services`).
 
+## Large Data Centers
+
+DESIGN decision 21 (issue #49): `loads.datacenter.Datacenter` gives the hourly
+load of the large data centers of a county from
+[`datacenters`](https://www.eudoxys.com/datacenters).
+
+- **Coverage.** Facilities in the Epoch AI inventory with more than 75 MW of
+  current or planned IT power. US IT load is 0 MW in 2018-2020, 48 MW in
+  2021-2022 (Warren IA), 340 MW in 2023, 1,745 MW in 2024 and 5,839 MW in
+  2025. WECC has none before 2023, so the checked-in 2018-2022 WECC files
+  don't change.
+- **`Total`** has the column `elec_datacenter_MW`, zero in 2018.
+- **`Estimator`** can't learn the load from 2018, so it adds the load of each
+  target year to its prediction. Prince William VA, 2024: 1,721 GWh (172 MW of
+  IT load, 196 MW on average with overhead and cooling) on a prediction of
+  3,709 GWh.
+- **Calibration** holds the load fixed. EIA sales and BA demand include it,
+  so targets include it, and only the rest of the load is scaled. Without
+  this, the load of a county with a data center would absorb part of the
+  error of the estimate, and vice versa.
+- **Shape.** The IT load is flat at the reported power (load factor 1.0); no
+  public hourly shape is used. Cooling follows the county's NSRDB weather.
+- **Future years.** `Estimator` stops at the last year with NSRDB weather.
+  `Datacenter` alone gives the planned load of later years.
+
 ## Deprecated Modules
 
 `loads/industry.py` (`Industry`) and `loads/agriculture.py`

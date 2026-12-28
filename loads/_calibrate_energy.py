@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from loads._calibrate_error import CalibrationError
+from loads._calibrate_fixed import fixed_load
 
 _logger = logging.getLogger(__file__)
 
@@ -49,11 +50,12 @@ class CalibrateEnergy(pd.DataFrame):
 
     Calibration results are available as attributes:
 
-      - `parameters`: per-block, per-unit target, input, DG and calibrated
-        energy (MWh) and the scale $k$, indexed by block start (the first
+      - `parameters`: per-block, per-unit target, input, DG, fixed and
+        calibrated energy (MWh) and the scale $k$, indexed by block start (the first
         hour of the load for a whole-period block) and unit
 
-      - `scale`: the scale $k$ of every hour (MW/MW, as the data frame)
+      - `scale`: the scale $k$ of every hour (MW/MW, as the data frame),
+        which applies to the load that is not `fixed`
 
       - `net`: the calibrated net load $L-D$ (MW)
 
@@ -85,6 +87,7 @@ class CalibrateEnergy(pd.DataFrame):
         energy:dict[str,float]|pd.Series|pd.DataFrame,
         *,
         dg:pd.DataFrame|None=None,
+        fixed:pd.DataFrame|None=None,
         ):
         r"""Construct a load data frame calibrated to energy targets
 
@@ -105,6 +108,11 @@ class CalibrateEnergy(pd.DataFrame):
             values of one sign, either nonnegative (as in
             `wecc/county_dg*.csv.gz`) or nonpositive (as in `elec_dg_MW`);
             its magnitude is used and it is not scaled
+
+          - `fixed`: load (MW, nonnegative) that is part of `load` and is
+            returned unchanged, e.g., data centers; columns a subset of those
+            of `load`. Only the rest of the load is calibrated, and the
+            targets include the fixed load
 
         Raises
         ------
@@ -149,6 +157,10 @@ class CalibrateEnergy(pd.DataFrame):
                 raise CalibrationError("dg values must all have the same sign")
             D = D.abs()
 
+        # only the load that is not fixed is scaled
+        F = fixed_load(fixed,X)
+        X = X - F
+
         # blocks: whole period, or calendar months (UTC)
         times = _utc(X.index)
         if isinstance(energy,pd.DataFrame):
@@ -191,7 +203,8 @@ class CalibrateEnergy(pd.DataFrame):
                 raise CalibrationError(f"{block:%Y-%m-%d}: energy targets are missing or not finite")
             gross = X.values[rows].sum(axis=0)
             dg_energy = D.values[rows].sum(axis=0)
-            needed = target + dg_energy
+            fixed_energy = F.values[rows].sum(axis=0)
+            needed = target + dg_energy - fixed_energy
             with np.errstate(divide="ignore",invalid="ignore"):
                 k = np.where(gross > 0,needed/gross,np.nan)
             bad = [u for u,x,n in zip(units,k,needed) if not (np.isfinite(x) and x > 0) and not (n == 0 and np.isnan(x))]
@@ -203,13 +216,14 @@ class CalibrateEnergy(pd.DataFrame):
                 "block": block,
                 "unit": units,
                 "target_MWh": target,
-                "input_MWh": gross - dg_energy,
+                "input_MWh": gross + fixed_energy - dg_energy,
                 "dg_MWh": dg_energy,
-                "calibrated_MWh": k * gross - dg_energy,
+                "fixed_MWh": fixed_energy,
+                "calibrated_MWh": k * gross + fixed_energy - dg_energy,
                 "scale": k,
                 }))
 
-        result = pd.DataFrame(X.values * scale,index=X.index,columns=units)
+        result = pd.DataFrame(X.values * scale + F.values,index=X.index,columns=units)
         super().__init__(result)
         self.parameters = pd.concat(records).set_index(["block","unit"])
         self.scale = pd.DataFrame(scale,index=X.index,columns=units)

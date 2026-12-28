@@ -1,0 +1,183 @@
+"""Data center load data accessor
+
+Provides the hourly load of the large data centers of a county from the
+`datacenters` package (https://www.eudoxys.com/datacenters), in the columns of
+the other sector classes. `loads.total.Total` and
+`loads.estimator.Estimator` add this load as the `datacenter` sector (DESIGN
+decision 21, issue #49).
+
+The IT load of each facility is flat over the year. Fixed overhead is added
+to it in `elec_baseload_MW`, and the cooling load that follows the county's
+hourly weather is `elec_cooling_MW`. There is no heating, distributed
+generation or non-electric load.
+
+Examples
+--------
+
+To get the 2024 data center load of Prince William County VA use
+
+    from loads import Datacenter
+    Datacenter("VA","Prince William",year=2024)
+
+which returns 8784 hourly rows. The IT load alone needs no weather:
+
+    Datacenter("VA","Prince William",year=2024,weather=False)["elec_total_MW"].mean()
+
+which outputs
+
+    172.0
+
+The average load of every county of a state with a tracked data center is
+
+    Datacenter.table("VA",2024,weather=False)["elec_total_MW"]
+
+which outputs
+
+    county
+    Chesterfield       27.0
+    Henrico            94.0
+    Loudoun             0.0
+    Prince William    172.0
+    Name: elec_total_MW, dtype: float64
+
+Caveats
+-------
+
+  - Only the facilities in the `datacenters` inventory are included: large
+    AI data centers with more than 75 MW of current or planned IT power.
+    County loads are lower bounds. The inventory has no operating facility in
+    2018-2020 and 48 MW in 2021 and 2022.
+
+  - Years before `datacenters.Datacenters.FIRST_YEAR` (2018) have zero load.
+
+  - For 2018-2025 the power of December 31 applies to the whole year, so a
+    year of growth has more than its average load, and the load steps on
+    January 1 of each year (UTC).
+
+  - `LOAD_FACTOR` (1.0) is an assumption: the reported power is a capacity.
+
+  - The default weather is the NSRDB weather of the year, which needs an
+    NSRDB key (see `eudoxys/weather`). No weather is read for a county with no
+    operating data center.
+"""
+
+import logging
+
+import pandas as pd
+
+from datacenters import Datacenters
+from fips import States, Counties
+
+_logger = logging.getLogger(__file__)
+
+class Datacenter(pd.DataFrame):
+    """County data center load data frame"""
+
+    YEAR = 2018
+    """Default year (the reference year of the other sectors)"""
+
+    LOAD_FACTOR = 1.0
+    """Ratio of the average IT load to the reported IT power (an assumption)"""
+
+    COLUMNS = [
+        "elec_baseload_MW","elec_cooling_MW","elec_dg_MW","elec_heating_MW",
+        "elec_net_MW","elec_total_MW","nonelec_baseload_MW","nonelec_cooling_MW",
+        "nonelec_heating_MW","nonelec_total_MW",
+        ]
+    """Columns, as in the other sector frames"""
+
+    def __init__(self,
+        state:str,
+        county:str,
+        *,
+        year:int|list[int]=None,
+        weather:int|str|bool|pd.DataFrame|dict=None,
+        ):
+        """Construct a county data center load data frame
+
+        Arguments
+        ---------
+
+          - `state`: state abbreviation, e.g., `"VA"`
+
+          - `county`: county name, e.g., `"Loudoun"`
+
+          - `year`: calendar year (UTC) or list of years (default `YEAR`)
+
+          - `weather`: weather of the cooling load, as in
+            `datacenters.Datacenters` (default the NSRDB weather of each year,
+            or of the latest NSRDB year known to `datacenters`; `False` for
+            the IT load only)
+
+        Returns
+        -------
+
+        The data frame has the columns `COLUMNS` (MW) for every hour of the
+        years, indexed by a UTC `timestamp`. A county with no operating data
+        center in a year has zero load in that year.
+        """
+        assert state in States()["ST"].values, f"{state=} is not valid"
+        assert county in Counties().set_index(["ST","COUNTY"]).loc[state].index, \
+            f"{state=} {county=} is not valid"
+        if year is None:
+            year = self.YEAR
+        years = sorted(set(year)) if hasattr(year,"__iter__") else [year]
+        super().__init__(pd.concat([self._load(state,county,int(x),weather) for x in years]))
+
+    @classmethod
+    def _load(cls,state:str,county:str,year:int,weather) -> pd.DataFrame:
+        """@private Hourly load of one year"""
+        index = pd.date_range(f"{year}-01-01",f"{year+1}-01-01",
+            freq="1h",inclusive="left",tz="UTC",name="timestamp")
+        # check the IT load first, so counties without one need no weather
+        if year < Datacenters.FIRST_YEAR or \
+                Datacenters(state,county,year=year,weather=False).loc["elec_total_MW"].iloc[0] == 0:
+            _logger.debug(f"{state=} {county=} {year=}: no data center load")
+            return pd.DataFrame(0.0,index=index,columns=cls.COLUMNS)
+        data = Datacenters(state,county,
+            year=year,
+            load_factor=cls.LOAD_FACTOR,
+            loadshape=pd.DataFrame({"shape":1.0},index=index),
+            weather=weather,
+            )
+        return pd.DataFrame(data)[cls.COLUMNS].rename_axis("timestamp")
+
+    @classmethod
+    def table(cls,
+        state:str=None,
+        year:int=None,
+        weather:int|str|bool|pd.DataFrame|dict=None,
+        ) -> pd.DataFrame:
+        """Average load of every county with a tracked data center
+
+        Arguments
+        ---------
+
+          - `state`: state abbreviation (default all states)
+
+          - `year`: calendar year (default `YEAR`)
+
+          - `weather`: weather of the cooling load (see `Datacenter`)
+
+        Returns
+        -------
+
+          - `pd.DataFrame`: `elec_baseload_MW`, `elec_cooling_MW` and
+            `elec_total_MW` annual averages (MW), indexed by `county` (by
+            `state` and `county` without `state`); empty when there is none
+
+        Exceptions
+        ----------
+
+          - `ValueError`: invalid `state`, or `year` before
+            `datacenters.Datacenters.FIRST_YEAR`
+        """
+        data = Datacenters(state,year=cls.YEAR if year is None else year,
+            load_factor=cls.LOAD_FACTOR,weather=weather)
+        return pd.DataFrame(data)[["elec_baseload_MW","elec_cooling_MW","elec_total_MW"]]
+
+    @classmethod
+    def makeargs(cls,**kwargs):
+        """@private Return dict of accepted kwargs by this class constructor"""
+        return {x:y for x,y in kwargs.items()
+            if x in cls.__init__.__annotations__}

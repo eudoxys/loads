@@ -2,7 +2,7 @@
 
 The total load module sums the residential, commercial, industrial,
 agricultural and transportation loads of a county for the 2018 reference
-year. The commercial and transportation sectors include the county's
+year, and the county's large data centers. The commercial and transportation sectors include the county's
 public-service loads from `public_services`
 (https://github.com/eudoxys/public_services): street lighting, traffic
 signals, water and wastewater, water conveyance pumping and public buildings
@@ -31,6 +31,7 @@ flowchart TD
     Industrial --> Total
     Agricultural --> Total
     Transportation --> Total
+    datacenters[(eudoxys/datacenters)] --> Datacenter --> Total
     Total -->|sum| elec_total_MW
 ```
 
@@ -44,7 +45,7 @@ To get the 2018 sector loads of Alameda County CA use
 
 which returns 8760 hourly rows with the columns `elec_residential_MW`,
 `elec_commercial_MW`, `elec_industrial_MW`, `elec_agricultural_MW`,
-`elec_transportation_MW` and `elec_total_MW`, the sum of the sector columns.
+`elec_transportation_MW`, `elec_datacenter_MW` and `elec_total_MW`, the sum of the sector columns.
 Their 2018 energy (GWh) is
 
     print((Total("CA","Alameda").sum()/1000).round(1))
@@ -56,6 +57,7 @@ which outputs
     elec_industrial_MW         1348.7
     elec_agricultural_MW         21.1
     elec_transportation_MW      160.2
+    elec_datacenter_MW            0.0
     elec_total_MW             13528.5
     dtype: float64
 
@@ -92,7 +94,11 @@ Caveats
   - `public_services` has no non-electric load, so the `nonelec_` columns
     do not change.
 
-  - Large loads as defined by NERC (e.g., data centers) are not included.
+  - `elec_datacenter_MW` is the 2018 load of the large data centers in the
+    `datacenters` inventory (`loads.datacenter.Datacenter`, DESIGN decision
+    21), which is zero in every county: the inventory has no operating
+    facility before 2021. Smaller data centers and other large loads as
+    defined by NERC are not included as such.
 """
 
 import logging
@@ -107,6 +113,7 @@ from loads.residential import Residential
 from loads.commercial import Commercial
 from loads.industrial import Industrial
 from loads.agricultural import Agricultural
+from loads.datacenter import Datacenter
 from loads.industry import Industry
 from loads.agriculture import Agriculture
 
@@ -133,6 +140,8 @@ class Total(pd.DataFrame):
       - `elec_transportation_MW`: total transportation loads (the
         `public_services` electric transit)
 
+      - `elec_datacenter_MW`: large data center loads (zero in 2018)
+
       - `elec_total_MW`: total loads (sum of the sector loads)
 
     With `fuel="nonelec"` the columns have the prefix `nonelec_` instead.
@@ -144,7 +153,7 @@ class Total(pd.DataFrame):
     FUELS = ["elec","nonelec"]
     """Valid values of the `fuel` argument"""
 
-    SECTORS = ["residential","commercial","industrial","agricultural","transportation"]
+    SECTORS = ["residential","commercial","industrial","agricultural","transportation","datacenter"]
     """Sectors summed into the total"""
 
     INDUSTRY_LOADSHAPE = None
@@ -164,6 +173,7 @@ class Total(pd.DataFrame):
         "elec_industrial_MW": "Total industrial loads",
         "elec_agricultural_MW": "Total agricultural loads",
         "elec_transportation_MW": "Total transportation loads",
+        "elec_datacenter_MW": "Large data center loads",
         "elec_total_MW": "Total loads",
     }
     """Electric columns and their descriptions"""
@@ -229,6 +239,13 @@ class Total(pd.DataFrame):
         elif not data.index.tz == "UTC":
             data.index = data.index.tz_convert("UTC")
 
+        # data centers are added after the cache is read, so files without
+        # them (local or archived) stay valid (DESIGN decision 21)
+        load = Datacenter(state,county,year=self.TRAINING_YEAR)[f"{fuel}_total_MW"]
+        load = load.reindex(data.index).fillna(0.0)
+        data[f"{fuel}_total_MW"] += load
+        data.insert(data.columns.get_loc(f"{fuel}_total_MW"),f"{fuel}_datacenter_MW",load)
+
         super().__init__(data.rename_axis("timestamp"))
 
     @classmethod
@@ -238,7 +255,7 @@ class Total(pd.DataFrame):
         fuel:str,
         refresh:bool=False,
         ) -> pd.DataFrame:
-        """Build the sector columns and their sum"""
+        """Build the cached sector columns (all but data centers) and their sum"""
         # Total uses the gross sector loads only, so the sector DG (issue
         # #76) is not needed
         residential = Residential(state,county,dgen=False,refresh=refresh)
@@ -273,7 +290,7 @@ class Total(pd.DataFrame):
             data["elec_commercial_MW"] += public["elec_commercial_MW"]
             data["elec_transportation_MW"] += public["elec_transportation_MW"]
 
-        data[f"{fuel}_total_MW"] = data[[f"{fuel}_{x}_MW" for x in cls.SECTORS]].sum(axis=1)
+        data[f"{fuel}_total_MW"] = data.sum(axis=1)
         return data
 
     @classmethod

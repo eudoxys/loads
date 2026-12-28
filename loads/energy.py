@@ -101,7 +101,7 @@ class Energy(pd.DataFrame):
         else:
             assert hasattr(counties,"__iter__"), f"counties is not iterable"
 
-        cache = Cache(package="loads",version=1,path=[state,f"T_{min(year)}-{max(year)}_{month}_{groupby}.csv.gz"])
+        cache = Cache(package="loads",version=2,path=[state,f"T_{min(year)}-{max(year)}_{month}_{groupby}.csv.gz"])
         energy = None
         if isinstance(year,(list,tuple)):
             assert month is None, f"month cannot be specified when multiple years are specified"

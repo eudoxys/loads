@@ -167,6 +167,14 @@ the tracking issues above or open a new one.
     fix did not change the cache versions. → for the counties listed in #89, rebuild with
     `Residential(st, co, refresh=True)`, then `Total` and `Estimator`.
 
+19d. **Data centers are in estimates, but only the large tracked ones.**
+    `Estimator` adds the `Datacenter` load of each year to `elec_total_MW`
+    (also in `elec_datacenter_MW`; don't add it again). It covers tracked
+    facilities over 75 MW (none before 2021), at reported power, and
+    the December 31 power applies to the whole year through 2025. `Calibrate`
+    holds the column fixed; a panel needs `CalibrateConfig(fixed=...)`. →
+    say so; leave `datacenter` out of `EstimatorConfig.sectors` to exclude it.
+
 20. **`Industry`/`Agriculture` are deprecated** (`DeprecationWarning`;
     use `Industrial`/`Agricultural`), and so are `Total.INDUSTRY_LOADSHAPE`/
     `AGRICULTURE_LOADSHAPE`, which make `Total` use them. Their

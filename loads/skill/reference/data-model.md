@@ -81,7 +81,8 @@ order and nothing else (`schema.TOTAL_COLUMNS`):
 | `elec_industrial_MW` | `Industrial(..., dgen=False)["elec_total_MW"]` |
 | `elec_agricultural_MW` | `Agricultural(..., dgen=False)["elec_total_MW"]` |
 | `elec_transportation_MW` | `public_services` electric transit |
-| `elec_total_MW` | sum of the five sector columns |
+| `elec_datacenter_MW` | `Datacenter(...)["elec_total_MW"]`: large data centers, zero in 2018 |
+| `elec_total_MW` | sum of the six sector columns |
 
 With `fuel="nonelec"` the columns are `nonelec_` instead. `Total` has no
 weather, DG or net load; `DG.merge` adds `elec_dg_MW` and `elec_net_MW`.
@@ -89,7 +90,8 @@ weather, DG or net load; `DG.merge` adds `elec_dg_MW` and `elec_net_MW`.
 ### `Estimator` frames
 
 `Estimator("County ST", years)` holds the `EstimatorConfig.weather`
-columns and the one `EstimatorConfig.enduse` column. See
+columns, the one `EstimatorConfig.enduse` column and its data center part,
+`elec_datacenter_MW`. See
 [api.md](api.md#estimator).
 
 ## Invariants

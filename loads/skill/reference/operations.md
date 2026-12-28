@@ -41,6 +41,7 @@ ln -s "$PWD/loads/skill" ~/.claude/skills/loads     # or a project's .claude/ski
 | Census housing-unit estimates | `Units` | `www2.census.gov` |
 | OpenEI commercial floor area (#906) | `Floorarea` | `data.openei.org` |
 | NLR county industry/agriculture (#97), via `industry` | `Industrial`, `Agricultural` (and the deprecated `Industry`, `Agriculture` for non-electric) | `data.nlr.gov` |
+| Data center inventory (package data) and NSRDB weather, via `datacenters` | `Datacenter`, `Estimator` | none, or as `Weather` |
 | EIA-861 annual industrial sales, Census QPC, via `industry` | `Industrial`, `Agricultural` | `www.eia.gov`, `www.census.gov` |
 | `public_services` county table | `Total` | none (package data) |
 | NSRDB PSM4 hourly weather (via pvlib) | `weather.Weather` → every `Estimator`, `DG` | NSRDB API (key) |

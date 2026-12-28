@@ -9,7 +9,7 @@ mentions.
 Public exports (`from loads import ...`): `Aggregator`, `Agricultural`, `Agriculture` (deprecated),
 `Calibrate`, `CalibrateTotal`, `CalibrateNet`, `CalibrateConfig`,
 `CalibrationError`, `CalibrateEnergy`,
-`CalibrateEnergyPeak`, `CalibratePeaks`, `CalibrateHourly`, `COMstock`, `Cluster`, `Commercial`, `DG`, `Energy`,
+`CalibrateEnergyPeak`, `CalibratePeaks`, `CalibrateHourly`, `COMstock`, `Cluster`, `Commercial`, `Datacenter`, `DG`, `Energy`,
 `Estimator`, `Floorarea`, `Industrial`, `Industry` (deprecated), `Normalize`, `RESstock`,
 `Residential`, `Total`, `Transportation`, `Units`, `main` (CLI). `aggregate()` lives in
 `loads.aggregate` (`loads.aggregate` is the module, not the function);
@@ -31,7 +31,7 @@ distributed generation.
 
 - Columns, in order: `{fuel}_residential_MW`, `{fuel}_commercial_MW`,
   `{fuel}_industrial_MW`, `{fuel}_agricultural_MW`,
-  `{fuel}_transportation_MW` and `{fuel}_total_MW`, their sum
+  `{fuel}_transportation_MW`, `{fuel}_datacenter_MW` and `{fuel}_total_MW`, their sum
   **[tested]**. `fuel` is `"elec"` (default) or `"nonelec"`; anything else
   raises `ValueError`.
 - 8760 hourly rows of 2018, index UTC `timestamp`. There is no `year`
@@ -51,6 +51,8 @@ distributed generation.
   buildings → commercial; `DESIGN.md` decision 3c) **[tested]**. Zero outside
   CONUS and DC **[tested]**. The `nonelec_` columns don't change
   (`nonelec_transportation_MW` is 0).
+- `{fuel}_datacenter_MW` is `Datacenter(state, county, year=2018)`, zero in
+  every county **[tested]**; it is added after the cache is read.
 - Not calibrated to EIA or any reported total.
 - Cached as `loads/7/{state}/{county}/T_{fuel}_1h_sectors.csv.gz`; built
   from the cached `Residential`, `Commercial`, `Industrial` and
@@ -184,6 +186,23 @@ converted to average MW.
 - Also carries always-zero `elec_cooling_MW`, `elec_heating_MW`,
   `elec_dg_MW`, `nonelec_cooling_MW`, `nonelec_heating_MW` columns.
 
+## Datacenter
+
+```python
+Datacenter(state: str, county: str, *, year: int | list[int] = None, weather=None)
+Datacenter.table(state=None, year=None, weather=None)   # annual averages by county
+```
+
+Hourly load of the large data centers of a county (`eudoxys/datacenters`,
+`DESIGN.md` decision 21), in the `Industrial` columns, for each `year`
+(default 2018, when it is zero): flat IT load at reported power
+(`LOAD_FACTOR = 1.0`) plus overhead in `elec_baseload_MW`, and cooling from
+the county's NSRDB weather in `elec_cooling_MW`. `weather=False` gives the
+IT load only. Only tracked facilities with more than 75 MW of current or
+planned IT power, so a lower bound. A county with none operating gives zeros
+and reads no weather **[tested]**. Years after 2025 use the planned power, so
+this, not `Estimator`, gives future data center load.
+
 ## Units / Floorarea
 
 ```python
@@ -218,7 +237,7 @@ Apply growth yourself (e.g. scale a predicted residential series by
 Estimator(county_st: str, years: list[int] = None, *, config: EstimatorConfig = None)
 EstimatorConfig(verbose=False, debug=False, log=True, ar=False,
                 solver="SCS", harmonics=(3, 3, 8),
-                sectors=["residential","commercial","industrial","agricultural","transportation"],
+                sectors=["residential","commercial","industrial","agricultural","transportation","datacenter"],
                 enduse="elec_total_MW", weather=["temperature_degF","humidity_pc"],
                 keep_actuals=True, holdout="5w", fold=0,
                 samples=None, percentile=96, random_state=42,
@@ -253,7 +272,12 @@ raises `EstimatorError`.
   `MAE`, `RMSE`, `MAPE` (%) and their `mean` row. Costs N fits. A nonzero
   `fold` with a callable `holdout` raises `EstimatorError`. `attrs` are
   dropped by most pandas operations: read `attrs["folds"]` right away.
-- `years=[...]` → weather + `enduse` for those years, predicting every year
+- `datacenter` is not trained on: the `Datacenter` load of each target year,
+  with that year's weather, is added to the prediction (and to every
+  sample), and its part of `enduse` is in `elec_datacenter_MW`. Leave it out
+  of `sectors` to estimate without data centers; alone it raises
+  `EstimatorError`. The holdout test leaves it out.
+- `years=[...]` → weather + `{fuel}_datacenter_MW` + `enduse` for those years, predicting every year
   from min to max then dropping the unrequested ones. 2018 rows are the
   actual training data when `keep_actuals`.
 - Fits in log space by default (`log=True`), so it cannot represent zero
@@ -321,7 +345,7 @@ model output.
 ## Calibrate and CalibrateConfig
 
 ```python
-CalibrateConfig(*, energy=None, peak=None, peaks=None, demand=None, dg=None, factors=None,
+CalibrateConfig(*, energy=None, peak=None, peaks=None, demand=None, dg=None, fixed=None, factors=None,
                 basis=None, **options)
 Calibrate(data: pd.DataFrame, config: CalibrateConfig)
 ```
@@ -353,6 +377,9 @@ class default); an option the method doesn't have raises
   DG `{prefix}_dg_MW` is held fixed (through `np.abs`, whatever its sign)
   and the gross load is calibrated; for `{prefix}_total_MW` the total is
   matched and DG ignored; any other column is calibrated alone.
+- With a net or total basis, `{prefix}_datacenter_MW` is held fixed when
+  present: the targets include it and only the rest is calibrated. Drop the
+  column to calibrate everything.
 - The basis and DG must have no NaN: drop or fill `Total`'s lag-window
   edges first (`CalibrationError` names them).
 - Returns a frame with the **same index and columns**: `{prefix}_total_MW`
@@ -366,8 +393,8 @@ class default); an option the method doesn't have raises
   column `load`, e.g. `.calibration.parameters`), `uncalibrated` (input),
   `basis`.
 
-`Calibrate` raises `CalibrationError` when the config has `dg` or
-`factors` (it reads DG from the frame) or the panel options `states` and
+`Calibrate` raises `CalibrationError` when the config has `dg`, `fixed`
+or `factors` (it reads DG and data centers from the frame) or the panel options `states` and
 `regions`.
 
 ## CalibrateTotal and CalibrateNet
@@ -389,6 +416,11 @@ load; each also has the other as `.total` / `.net`.
   the classes don't care. Without `dg`, `CalibrateTotal` matches the totals
   themselves and `CalibrateNet` calibrates the net load directly (which
   must then be ≥ 0 for every method but `CalibratePeaks`).
+- `config.fixed`: load that is part of the total and is returned unchanged
+  (MW ≥ 0, columns a subset of `data`'s), e.g. each county's
+  `Datacenter(...)["elec_total_MW"]`. Targets include it. With `peaks`, the
+  rest is shared among the units in proportion to their load of the hour.
+  A panel has no data center column, so nothing is fixed unless given.
 - Targets for a panel are those of the chosen class: `energy` by unit
   (`CalibrateEnergy`) or by state with `peak` by region
   (`CalibrateEnergyPeak`, with options `states`, required for geohash
@@ -397,7 +429,7 @@ load; each also has the other as `.total` / `.net`.
   `wecc/county_ba.csv`; a multi-column demand without factors raises).
 - `basis` is refused (every column is calibrated); NaN raises.
 - Attributes: `config`, `method`, `calibration`, `uncalibrated`, `dg`
-  (magnitude or `None`), `total`, `net`, `counties`, `geohashes`.
+  (magnitude or `None`), `fixed`, `total`, `net`, `counties`, `geohashes`.
 
 For coupled targets with more control (e.g. `CalibrateHourly.allocate`),
 call the classes below directly.
@@ -405,7 +437,7 @@ call the classes below directly.
 ## CalibrateEnergy
 
 ```python
-CalibrateEnergy(load: pd.DataFrame | pd.Series, energy, *, dg=None)
+CalibrateEnergy(load: pd.DataFrame | pd.Series, energy, *, dg=None, fixed=None)
 ```
 
 Proportional energy-only calibration (the package form of
@@ -420,6 +452,8 @@ equals the target; shape and load factor are unchanged.
   over the hours present.
 - `dg`: DG (MW) of one sign (either convention; magnitude used), columns a
   subset of `load`'s, fixed.
+- `fixed`: part of `load` that is not scaled (MW ≥ 0); the target includes
+  it. `CalibrateEnergyPeak` and `CalibrateHourly` take it too.
 - A target needing a factor ≤ 0, a missing unit or month, or NaN raises
   `CalibrationError`. A unit with no load and a zero target is unchanged.
 
@@ -429,7 +463,7 @@ input, DG and calibrated MWh, `scale`), `scale` (hourly) and `net`.
 ## CalibrateEnergyPeak
 
 ```python
-CalibrateEnergyPeak(load: pd.DataFrame, *, energy, peak, dg=None, states=None, regions=None,
+CalibrateEnergyPeak(load: pd.DataFrame, *, energy, peak, dg=None, fixed=None, states=None, regions=None,
           energy_weight=100.0, drive=None, shape_weight=1.0, ridge=1e-8,
           peak_multiple=5.0, relative_rmse=2.0, search=False, verbose=False,
           progress=None)
@@ -549,7 +583,7 @@ Returns the calibrated load (same index/columns) with attributes
 
 ```python
 CalibrateHourly(load: pd.DataFrame, factors: pd.DataFrame, demand: pd.DataFrame | None = None, *,
-                dg=None, missing="nan", refresh=False)
+                dg=None, fixed=None, missing="nan", refresh=False)
 ```
 
 Proportional disaggregation (no solver) of hourly balancing authority (BA)

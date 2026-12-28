@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from loads._calibrate_error import CalibrationError
+from loads._calibrate_fixed import fixed_load
 
 _logger = logging.getLogger(__file__)
 
@@ -122,7 +123,8 @@ class CalibrateHourly(pd.DataFrame):
 
       - `estimate`: estimated BA net load $S_b-P_b$ (MW, hours x BAs)
 
-      - `scale`: BA gross-load scale factor $R=(D+P_b)/S$ (hours x BAs); 1 for
+      - `scale`: BA gross-load scale factor $R=(D+P_b)/S$ (hours x BAs; with
+        `fixed`, of the load that is not fixed); 1 for
         BAs without demand, `NaN` for hours with missing demand or $S=0$
 
       - `gross`: calibrated gross load $X+P$ (MW, as the data frame)
@@ -146,6 +148,7 @@ class CalibrateHourly(pd.DataFrame):
         demand:pd.DataFrame|None=None,
         *,
         dg:pd.DataFrame|None=None,
+        fixed:pd.DataFrame|None=None,
         missing:str="nan",
         refresh:bool=False,
         ):
@@ -177,6 +180,11 @@ class CalibrateHourly(pd.DataFrame):
             nonpositive (as in `elec_dg_MW`); its magnitude is used.
             The DG is not scaled, and the net result may be negative.
 
+          - `fixed`: load (MW, nonnegative) that is part of `load` and is
+            returned unchanged, e.g., data centers; columns a subset of those
+            of `load`. Only the rest of the load is calibrated, and the
+            targets include the fixed load
+
           - `missing`: how to treat hours where a BA's demand is missing,
             non-finite or negative: `"nan"` makes its units `NaN`, `"keep"`
             keeps their estimated share of that BA
@@ -187,7 +195,8 @@ class CalibrateHourly(pd.DataFrame):
         Raises
         ------
 
-          - `CalibrationError`: invalid inputs
+          - `CalibrationError`: invalid inputs, or a BA demand (plus DG) that
+            is less than the fixed load the BA serves
         """
         # pylint: disable=too-many-locals,too-many-statements,too-many-branches
         G = pd.DataFrame(load).copy()
@@ -229,6 +238,10 @@ class CalibrateHourly(pd.DataFrame):
                 raise CalibrationError("dg values must all have the same sign")
             P = P.abs()
 
+        # a fixed load is served like negative DG: only the rest is scaled
+        L = fixed_load(fixed,G)
+        G = G - L
+
         F = _factor_matrix(factors,"factors")
         units = [x for x in G.columns if x in F.index]
         unassigned = [x for x in G.columns if x not in F.index]
@@ -256,11 +269,14 @@ class CalibrateHourly(pd.DataFrame):
         D = D.where(np.isfinite(D) & (D >= 0))
 
         X = G[units].values                                 # hours x units (gross)
-        Pu = P[units].values                                # hours x units (DG)
+        Pu = (P - L)[units].values                          # hours x units (DG less fixed load)
         f = F.values                                        # units x BAs
         S = X @ f                                           # BA gross estimate
         Pb = Pu @ f                                         # BA DG
         T = D.values + Pb                                   # BA gross demand
+        if (T < 0).any():
+            raise CalibrationError("demand is less than the fixed load of "
+                f"{[x for x,y in zip(bas,(T < 0).any(axis=0)) if y]}")
         in930 = np.array([x in reported for x in bas],dtype=bool)
         nodata = np.isnan(T) & in930[None,:]
         with np.errstate(divide="ignore",invalid="ignore"):
@@ -278,6 +294,7 @@ class CalibrateHourly(pd.DataFrame):
 
         total = G.copy()
         total[units] = gross
+        total = total + L
         super().__init__(total - P)
         self.factors = F
         self.demand = D[reported]

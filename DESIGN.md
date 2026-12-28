@@ -1,4 +1,4 @@
-# eudoxys/loads — package design (draft 5)
+# eudoxys/loads — package design (draft 6)
 
 Status: draft, 2026-10-22. Reconstructed from the code on `main` at
 `608b9c4` to record the design for version 1; the decisions below describe
@@ -18,7 +18,8 @@ deprecated), 4d (industrial-billed water and wastewater taken out of the
 EIA industrial sales) and 10d (industrial DG in `Industrial` and
 `Agricultural`, #82), and edits decisions 2, 4 and 10b. Modeling notes and
 their numbers are in `loads/README.md`. 2026-12-18: decision 3c edited
-(`Estimator` trains with the `public_services` loads).
+(`Estimator` trains with the `public_services` loads). Draft 6, 2026-12-28:
+adds decision 21 (large data centers from `eudoxys/datacenters`, #49).
 
 ## Purpose
 
@@ -83,6 +84,7 @@ reversed decision in place and note the date.
 | 18 | Tests have two tiers: fast offline tests always run; networked tests are marked `network`, use Alameda CA or a single month, and are skipped when they would need a full WECC build that is not in the cache. |
 | 19 | The agent skill for users of the package (`SKILL.md`, `reference/`) and its helpers ship inside the package as the `loads.skill` subpackage (the one exception to the flat layout, because a skill is a folder), so the skill always describes the installed version. `import loads` does not import it. `loads/_test/test_skill_loads_api.py` pins, offline, every `loads` behavior the skill documents; a change that breaks one updates the skill in the same PR. |
 | 20 | `Total` only sums the sectors: `Total(state,county,*,fuel="elec",refresh=False)` returns the 2018 `{fuel}_{sector}_MW` columns and `{fuel}_total_MW`, their sum, and nothing more (no weather, DG, net load, prediction or sampling). `Estimator` is the supported prediction API; DG is added to either with `DG.merge`. Resolves open question 2 (2026-11-11). Edited 2026-11-11: AR sampling, removed with the `Total` TSGAM, moved to `Estimator` (`EstimatorConfig.samples`, `percentile`, `random_state`; seeded by default), and `EstimatorConfig(ar=True)` uses `Total`'s AR lags 1–9 (AR stays off by default). |
+| 21 | Large data centers are the sector `datacenter`, from `eudoxys/datacenters` through `loads.datacenter.Datacenter(state,county,*,year=None,weather=None)`: the inventory of the year (facilities with more than 75 MW of current or planned IT power), flat IT load at `LOAD_FACTOR = 1.0` (assumptions), fixed overhead in `elec_baseload_MW` and weather-dependent cooling in `elec_cooling_MW`; years before 2018 are zero. `Total` has `{fuel}_datacenter_MW` (zero in 2018), added after its cache is read, so cached and archived files stay valid and its version is unchanged. `Estimator` does not train on it (there is none in 2018): it adds the load of each target year, with the NSRDB weather of that year, to the prediction or every sample, and reports it in `{fuel}_datacenter_MW`. On by default; leaving `datacenter` out of `EstimatorConfig.sectors` turns it off. Calibration holds it fixed, because it is known by facility: `Calibrate` keeps the frame's `{prefix}_datacenter_MW`, and `CalibrateTotal`/`CalibrateNet` the `CalibrateConfig.fixed` panel; targets include it and the rest of the load is calibrated to meet them. The `Energy` and `aggregate` caches go to version 2. (#49, 2026-12-28) |
 
 ## Conventions inherited
 
@@ -102,6 +104,8 @@ packages:
 - `eudoxys/public_services`: `PublicServices(...,collect=SECTORS)`
   `elec_commercial_MW`, `elec_transportation_MW`; it does not import
   `loads` (its decision 7).
+- `eudoxys/datacenters`: `Datacenters` county loads by year in the `loads`
+  columns; it does not import `loads`.
 - `eudoxys/dgen`: `DG` sector columns `elec_dg_{sector}_MW` (≤ 0) and
   `DG.merge`; `dgen` does not import `loads` (its decision 12). The import
   name `dgen` is the package; `loads.dgen` is this package's own module.
@@ -130,20 +134,22 @@ loads/
   industry.py        deprecated (decision 4b): Industry(state=None,county=None,loadshape=None,refresh=False)
   agriculture.py     deprecated (decision 4b): Agriculture(state=None,county=None,loadshape=None,refresh=False)
   transportation.py  Transportation() -> NotImplementedError
+  datacenter.py      Datacenter(state,county,*,year=None,weather=None); Datacenter.table(state,year,weather) (decision 21)
   dgen.py            legacy, not used (decision 10c): DG(state,county,date_range=None,profile="weather",...);
                      DG.merge(data,state,county); SmallScaleSolar(year,state=None,source=None); compile()
   __init__.py        re-exports DG = dgen.DG from eudoxys/dgen (decision 10c)
   _solar_estimator.py SolarEstimator (private, unused by DG default)
   # models
-  total.py           Total(state,county,*,fuel="elec",refresh=False): 2018 sector sum only (with public_services, decision 3c)
+  total.py           Total(state,county,*,fuel="elec",refresh=False): 2018 sector sum only (with public_services, decision 3c, and data centers, decision 21)
   estimator.py       Estimator(county_st,years=None,*,config=EstimatorConfig()): prediction API
   energy.py          Energy(state,counties,year,month=None,*,groupby="1MS",...)
   calibrate.py       Calibrate(data,config); CalibrateTotal(data,config); CalibrateNet(data,config)
-                     CalibrateConfig(*,energy=None,peak=None,peaks=None,demand=None,dg=None,factors=None,basis=None,**options)
-  _calibrate_energy.py      CalibrateEnergy(load,energy,*,dg=None)
-  _calibrate_energypeak.py  CalibrateEnergyPeak(load,*,energy,peak,dg=None,states=None,regions=None,search=False,...)
+                     CalibrateConfig(*,energy=None,peak=None,peaks=None,demand=None,dg=None,fixed=None,factors=None,basis=None,**options)
+  _calibrate_fixed.py       fixed_load(fixed,load): checks a load that is not calibrated (private, decision 21)
+  _calibrate_energy.py      CalibrateEnergy(load,energy,*,dg=None,fixed=None)
+  _calibrate_energypeak.py  CalibrateEnergyPeak(load,*,energy,peak,dg=None,fixed=None,states=None,regions=None,search=False,...)
   _calibrate_peaks.py       CalibratePeaks(load,peaks,*,peak=1.0,trough=0.0,basis=None,columns=None)
-  _calibrate_hourly.py      CalibrateHourly(load,factors,demand=None,*,dg=None,missing="nan",refresh=False); .allocate(factors)
+  _calibrate_hourly.py      CalibrateHourly(load,factors,demand=None,*,dg=None,fixed=None,missing="nan",refresh=False); .allocate(factors)
   cluster.py         Cluster(counties,column,threshold=0.99,...)
   aggregate.py       Aggregator(targets,start,end); aggregate(targets,dt_range,column)
   clusters.csv       county_st -> medoid
@@ -172,10 +178,11 @@ accessor takes `refresh:bool=False`.
 | `RESstock`, `COMstock` | `timestamp` (2018) | `{fuel}_{enduse}` per building type |
 | `Residential`, `Commercial` | `timestamp` (2018) | `elec_{baseload,cooling,heating,total,dg,net}_MW` (`dg` from `eudoxys/dgen` unless `dgen=False`, decision 10b), `nonelec_{baseload,cooling,heating,total}_MW` |
 | `Industrial`, `Agricultural` | `timestamp` (`year`) | `elec_{baseload,cooling,heating,total,dg,net}_MW` (`dg` share of the `dgen` industrial DG unless `dgen=False`, decision 10d), `nonelec_{baseload,cooling,heating,total}_MW`; cooling and heating always zero |
+| `Datacenter` | `timestamp` (`year`) | as `Industrial`; heating, DG and non-electric columns always zero |
 | `Industry`, `Agriculture` (deprecated) | `timestamp` (flat shape) | `elec_`/`nonelec_` `baseload`, `total`, `net` (flat); cooling, heating, DG columns always zero |
 | `DG` (`dgen.DG`) | `timestamp` | `elec_dg_{residential,commercial,industrial,other}_MW`, `elec_dg_MW` (all ≤ 0) |
-| `Total` | `timestamp` (2018) | `{fuel}_{residential,commercial,industrial,agricultural,transportation}_MW`, `{fuel}_total_MW` |
-| `Estimator` | `timestamp` (`years`) | weather, `enduse`; with `years=None` also `status` (`T`/`H`), `actual`, `prediction` |
+| `Total` | `timestamp` (2018) | `{fuel}_{residential,commercial,industrial,agricultural,transportation,datacenter}_MW`, `{fuel}_total_MW` |
+| `Estimator` | `timestamp` (`years`) | weather, `{fuel}_datacenter_MW` (unless left out of `sectors`), `enduse`; with `years=None` also `status` (`T`/`H`), `actual`, `prediction` |
 | `Energy` | period start | one column per county, MWh |
 | `Calibrate` | as `data` | `data` with calibrated `_MW` columns; `.config`, `.method`, `.calibration`, `.uncalibrated`, `.basis` |
 | `CalibrateTotal`, `CalibrateNet` | as `data` (county or geohash columns) | calibrated total or net load (MW); `.total`, `.net`, `.dg`, `.config`, `.method`, `.calibration`, `.uncalibrated`, `.counties`, `.geohashes` |
@@ -187,7 +194,8 @@ accessor takes `refresh:bool=False`.
 Composition: `Total` sums the sector frames on the 2018 index, with the
 `public_services` load in commercial and transportation (decision 3c);
 `elec_total_MW` is their sum and excludes DG. `Total` adds nothing else
-(decision 20). `Estimator` returns only its weather columns and `enduse`,
+(decision 20). `Estimator` returns only its weather columns, `enduse` and
+its data center part,
 not the sector breakdown. `DG.merge` (`dgen.DG.merge`) adds the all-sector
 `elec_dg_MW` and `elec_net_MW` to either.
 
@@ -203,6 +211,7 @@ not the sector breakdown. `DG.merge` (`dgen.DG.merge`) adds the all-sector
 | industrial, agricultural electricity (decisions 4b, 4d) | `eudoxys/industry`: NREL #97 county inventory by NAICS code (2014), Census QPC schedules | — | state totals scaled to EIA-861 industrial retail sales of the year less 0.5 × `public_services` water and wastewater (forced by `industry.Inventory`) |
 | industrial, agricultural non-electric (decision 4c) | NREL #97 (2014) through the deprecated `loads.industry`/`loads.agriculture`; NAICS 11 from the agriculture end-use rows only | — | not checked |
 | public services (decision 3c) | `eudoxys/public_services` county table (2018 basis) and schedules | zero outside CONUS and DC | none in `loads` |
+| data centers (decision 21) | `eudoxys/datacenters`: Epoch AI inventory by year, NSRDB weather | zero (no tracked facility, or before 2018) | none in `loads` |
 | industrial DG (decision 10d) | `dgen` `elec_dg_industrial_MW`, split by annual electricity | `dgen=False`: zero | as `dgen` |
 | weather | NSRDB via `eudoxys/weather` | — | — |
 | DG (`DG` = `dgen.DG`, `DG.merge`; `Residential`, `Commercial` by sector; decisions 10b, 10c) | `eudoxys/dgen`: EIA-861M small-scale PV by state, month and sector, allocated by OEDI developable roof area (lidar counties) or housing units/floor area, shaped by PVWatts with NSRDB weather | `dgen=False`: ResStock/ComStock PV | monthly county sector DG = EIA × share (forced by `dgen`) |
@@ -222,7 +231,8 @@ not the sector breakdown. `DG.merge` (`dgen.DG.merge`) adds the all-sector
    transportation (decision 3c), and sum them (`Total`).
 2. **Prediction.** `Estimator` fits TSGAM on the 2018 sector sum and 2018
    weather (log load, yearly/weekly/daily harmonics, temperature and
-   humidity) and predicts the requested years from their weather.
+   humidity) and predicts the requested years from their weather. The large
+   data centers of each year are then added (decision 21).
 3. **DG and net load.** `dgen.DG` allocates the state's monthly EIA-861M
    small-scale PV of each sector to the county and shapes it hourly with
    PVWatts (decisions 10b, 10c); `DG.merge` adds it (negative) to a load
@@ -286,6 +296,7 @@ each county's `cf` sums to 1.
 | county sector DG (decisions 10b, 10d) | `dgen.DG` ✔ (`eudoxys/dgen`, draft design; its `version` is `0.0.0`) |
 | industrial and agricultural electricity and shapes (decision 4b) | `industry.Inventory`, `industry.QPC`, `industry.LoadShape` ✔ (`eudoxys/industry`, `version` `0.0.0`; GDR 1832 manufacturing and OpenEI 6461 water shapes not read yet; no non-electric energy) |
 | public-service loads (decision 3c) | `public_services.PublicServices` ✔ (`eudoxys/public_services`, `version` `0.0.0`; CONUS and DC only) |
+| large data centers (decision 21) | `datacenters.Datacenters` ✔ (`eudoxys/datacenters`; large AI facilities only; no IT load shape) |
 | TSGAM | `tsgam` (`cvxgrp/tsgam`) ✔; not a Eudoxys package |
 | WECC240 bus/node data | read from `eudoxys/wecc240` raw URLs or a sibling clone; not a declared dependency |
 
@@ -345,6 +356,11 @@ they bear on the version 1 contract.
   the `public_services` water out of the EIA industrial sales before
   scaling; the remaining error is that of the assumed share, and the
   `industry` catalog still scales to the full sales.
+- **Data centers.** Only the facilities Epoch AI tracks, at reported power
+  (load factor 1.0, flat), so county loads are lower bounds; the December 31
+  power of 2018-2025 applies to the whole year. `Estimator` needs NSRDB
+  weather, so it can't give the planned load of future years; `Datacenter`
+  can.
 - **Assumptions.** WECC240 snapshot bus loads for node splits;
   transportation other than transit not modeled.
 

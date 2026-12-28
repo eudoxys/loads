@@ -180,11 +180,11 @@ def aggregate(
 
     # read cache if possible/desired
     if start == end:
-        mapping_cache = Cache(package="loads",version=1,path=["aggregated",start,f"mapping.csv"])
-        data_cache = Cache(package="loads",version=1,path=["aggregated",start,f"{column}.csv"])
+        mapping_cache = Cache(package="loads",version=2,path=["aggregated",start,f"mapping.csv"])
+        data_cache = Cache(package="loads",version=2,path=["aggregated",start,f"{column}.csv"])
     else:
-        mapping_cache = Cache(package="loads",version=1,path=["aggregated",f"{start}-{end}",f"mapping.csv"])
-        data_cache = Cache(package="loads",version=1,path=["aggregated",f"{start}-{end}",f"{column}.csv"])            
+        mapping_cache = Cache(package="loads",version=2,path=["aggregated",f"{start}-{end}",f"mapping.csv"])
+        data_cache = Cache(package="loads",version=2,path=["aggregated",f"{start}-{end}",f"{column}.csv"])            
     if not refresh and data_cache.download() and mapping_cache.download():
 
         # read mapping
