@@ -225,8 +225,8 @@ the rule to keep `county_dg*.csv.gz` until its users approve an update.
 | `COPYRIGHT.md` | copyright and DOE Office of Electricity acknowledgment | |
 | `.gitignore` | Python ignores | |
 | `.gitattributes` | line endings | |
-| `.github/workflows/validate.yaml` | CI: pip install, pylint, pytest | non-editable install |
-| `.github/workflows/deploy-pages.yaml` | CI: `make docs` → GitHub Pages | |
+| `.github/workflows/validate.yaml` | CI: pip install, pylint, pytest with coverage | non-editable install; uploads the `coverage-report` artifact; coverage settings in `pyproject.toml` |
+| `.github/workflows/deploy-pages.yaml` | CI: `make docs` and the coverage report → GitHub Pages | runs after Validation passes on `main`; `/coverage/badge.json` feeds the README badge |
 | `.github/workflows/assign-issues.yaml` | assigns new and unassigned issues to the owner | |
 | `.github/workflows/approved-issue.yaml` | closes new contributors' PRs without an approved issue | `workflow_run` after the trigger below; runs from the default branch; never checks out PR code |
 | `.github/workflows/approved-issue-trigger.yaml` | starts the approved-issue check for each opened, reopened, or edited PR | `pull_request`, read-only, runs no PR code |
