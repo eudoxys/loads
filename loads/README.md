@@ -235,27 +235,43 @@ sector is the transit (DESIGN decision 3c). The load is added only for the
 equals `Total`'s `elec_total_MW` in every hour (Alameda CA, 2018: 13,528.5
 GWh, of which 2,487.9 GWh is `public_services`).
 
-## Listed Data Centers
+## Large Data Centers
 
 DESIGN decision 21 (issue #49): `loads.datacenter.Datacenter` gives the hourly
-load of a county's data centers listed in
+load of the large data centers of a county from
 [`datacenters`](https://www.eudoxys.com/datacenters).
 
-- **Coverage.** A data center is in this sector if `datacenters` lists it,
-  whatever its size. The listed IT load is 1,602 MW in 2018, 3,277 MW in 2022,
-  4,092 MW in 2023, 6,009 MW in 2024 and 10,817 MW in 2025. In WECC it is
-  723 MW in 2018 and 1,419 MW in 2022. The checked-in 2018-2022 WECC
-  files predate this sector and don't include it.
-- **`Total`** has the column `elec_datacenter_MW`, nonzero in 21 counties.
-- **`Estimator`** doesn't train on the load, which changes with the facilities
-  and not with the 2018 pattern. It adds the load of each target year to its
-  prediction. Prince William VA, 2024: 1,721 GWh (172 MW of
+- **Coverage.** Facilities with more than 40 MW of current or planned IT power
+  that Epoch AI tracks, and large sites that it does not track but that have
+  public power data (for example Google at The Dalles). Many large sites have
+  no public data and are missing. IT load (MW):
+
+  | | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|
+  | US | 1,602 | 1,849 | 2,372 | 2,815 | 3,277 | 4,092 | 6,009 | 10,817 |
+  | WECC | 723 | 823 | 994 | 1,202 | 1,419 | 1,840 | 2,201 | 3,021 |
+
+  In 2018 the WECC load is in Clark and Storey NV; Crook, Morrow, Umatilla and
+  Wasco OR; Laramie WY; Maricopa AZ; Utah UT; and Valencia NM. The checked-in
+  2018-2022 WECC files were built without it.
+- **`Total`** has the column `elec_datacenter_MW`, the 2018 load. It is zero
+  in counties with no listed data center. In the others, the cooling load
+  needs the county's 2018 NSRDB weather.
+- **`Estimator`** does not train on the load, because it follows the build-out
+  of the sites and not the weather. It adds the load of each target year to
+  its prediction. Prince William VA, 2024: 1,721 GWh (172 MW of
   IT load, 196 MW on average with overhead and cooling) on a prediction of
   3,709 GWh.
 - **Calibration** holds the load fixed. EIA sales and BA demand include it,
   so targets include it, and only the rest of the load is scaled. Without
   this, the load of a county with a data center would absorb part of the
   error of the estimate, and vice versa.
+- **Counted once (#92).** Data centers that utilities report as industrial are
+  taken out of `Industrial` where they could be found (see *Data Centers in
+  Industrial Sales*).
+- **Unlisted data centers.** Commercial has the server rooms of offices, and
+  some data centers in the CBECS "other" buildings. Those that are neither
+  there nor in the inventory are missing (#92).
 - **Shape.** The IT load is flat at the reported power (load factor 1.0); no
   public hourly shape is used. Cooling follows the county's NSRDB weather.
 - **Future years.** `Estimator` stops at the last year with NSRDB weather.

@@ -19,10 +19,9 @@ EIA industrial sales) and 10d (industrial DG in `Industrial` and
 `Agricultural`, #82), and edits decisions 2, 4 and 10b. Modeling notes and
 their numbers are in `loads/README.md`. 2026-12-18: decision 3c edited
 (`Estimator` trains with the `public_services` loads). Draft 6, 2026-12-28:
-adds decision 21 (data centers listed in `eudoxys/datacenters`, #49). Draft
-7, 2026-12-28: adds decision 4e (industrial-billed data centers taken out of
-the EIA industrial sales, #92) and edits decision 21 (listed sites operate in
-2018).
+adds decision 21 (large data centers from `eudoxys/datacenters`, #49). Draft 7,
+2026-12-28: adds decision 4e (industrial-billed data centers taken out of the
+EIA industrial sales, #92).
 
 ## Purpose
 
@@ -88,7 +87,7 @@ reversed decision in place and note the date.
 | 18 | Tests have two tiers: fast offline tests always run; networked tests are marked `network`, use Alameda CA or a single month, and are skipped when they would need a full WECC build that is not in the cache. |
 | 19 | The agent skill for users of the package (`SKILL.md`, `reference/`) and its helpers ship inside the package as the `loads.skill` subpackage (the one exception to the flat layout, because a skill is a folder), so the skill always describes the installed version. `import loads` does not import it. `loads/_test/test_skill_loads_api.py` pins, offline, every `loads` behavior the skill documents; a change that breaks one updates the skill in the same PR. |
 | 20 | `Total` only sums the sectors: `Total(state,county,*,fuel="elec",refresh=False)` returns the 2018 `{fuel}_{sector}_MW` columns and `{fuel}_total_MW`, their sum, and nothing more (no weather, DG, net load, prediction or sampling). `Estimator` is the supported prediction API; DG is added to either with `DG.merge`. Resolves open question 2 (2026-11-11). Edited 2026-11-11: AR sampling, removed with the `Total` TSGAM, moved to `Estimator` (`EstimatorConfig.samples`, `percentile`, `random_state`; seeded by default), and `EstimatorConfig(ar=True)` uses `Total`'s AR lags 1–9 (AR stays off by default). |
-| 21 | Data centers listed in `eudoxys/datacenters` are the sector `datacenter`, through `loads.datacenter.Datacenter(state,county,*,year=None,weather=None)`: the inventory of the year (a site is in this sector if it is listed, whatever its size), flat IT load at `LOAD_FACTOR = 1.0` (assumptions), fixed overhead in `elec_baseload_MW` and weather-dependent cooling in `elec_cooling_MW`; years before 2018 are zero. `Total` has `{fuel}_datacenter_MW` (1,602 MW of IT load over 21 counties in 2018), added after its cache is read, so its cache doesn't depend on the inventory. `Estimator` does not train on it, because it changes with the facilities and not with the 2018 pattern: it adds the load of each target year (2018 included), with the NSRDB weather of that year, to the prediction or every sample, and reports it in `{fuel}_datacenter_MW`. On by default; leaving `datacenter` out of `EstimatorConfig.sectors` turns it off. Calibration holds it fixed, because it is known by facility: `Calibrate` keeps the frame's `{prefix}_datacenter_MW`, and `CalibrateTotal`/`CalibrateNet` the `CalibrateConfig.fixed` panel; targets include it and the rest of the load is calibrated to meet them. The `Energy` and `aggregate` caches go to version 2. (#49, 2026-12-28; edited 2026-12-28 for #92: `datacenters` now lists sites that operate in 2018) |
+| 21 | Large data centers are the sector `datacenter`, from `eudoxys/datacenters` through `loads.datacenter.Datacenter(state,county,*,year=None,weather=None)`: the inventory of the year (facilities with more than 40 MW of current or planned IT power that Epoch AI tracks or that have public power data for the site), flat IT load at `LOAD_FACTOR = 1.0` (assumptions), fixed overhead in `elec_baseload_MW` and weather-dependent cooling in `elec_cooling_MW`; years before 2018 are zero. `Total` has `{fuel}_datacenter_MW` (the 2018 load), added after its cache is read, so cached and archived files stay valid and its version is unchanged. `Estimator` does not train on it (it follows the build-out of the sites, not the weather): it adds the load of each target year, with the NSRDB weather of that year, to the prediction or every sample, and reports it in `{fuel}_datacenter_MW`. On by default; leaving `datacenter` out of `EstimatorConfig.sectors` turns it off. Calibration holds it fixed, because it is known by facility: `Calibrate` keeps the frame's `{prefix}_datacenter_MW`, and `CalibrateTotal`/`CalibrateNet` the `CalibrateConfig.fixed` panel; targets include it and the rest of the load is calibrated to meet them. The `Energy` and `aggregate` caches go to version 2. (#49, 2026-12-28) |
 
 ## Conventions inherited
 
@@ -215,7 +214,7 @@ not the sector breakdown. `DG.merge` (`dgen.DG.merge`) adds the all-sector
 | industrial, agricultural electricity (decisions 4b, 4d, 4e) | `eudoxys/industry`: NREL #97 county inventory by NAICS code (2014), Census QPC schedules | — | state totals scaled to EIA-861 industrial retail sales of the year less 0.5 × `public_services` water and wastewater and less the industrial-billed data centers (decision 4e; forced by `industry.Inventory`) |
 | industrial, agricultural non-electric (decision 4c) | NREL #97 (2014) through the deprecated `loads.industry`/`loads.agriculture`; NAICS 11 from the agriculture end-use rows only | — | not checked |
 | public services (decision 3c) | `eudoxys/public_services` county table (2018 basis) and schedules | zero outside CONUS and DC | none in `loads` |
-| data centers (decision 21) | `eudoxys/datacenters`: inventory by year (Epoch AI and sites with public power data), NSRDB weather | zero (no listed facility, or before 2018) | none in `loads` |
+| data centers (decision 21) | `eudoxys/datacenters`: inventory by year (Epoch AI, EIA-861, operator reports), NSRDB weather | zero (no listed facility, or before 2018) | none in `loads` |
 | industrial DG (decision 10d) | `dgen` `elec_dg_industrial_MW`, split by annual electricity | `dgen=False`: zero | as `dgen` |
 | weather | NSRDB via `eudoxys/weather` | — | — |
 | DG (`DG` = `dgen.DG`, `DG.merge`; `Residential`, `Commercial` by sector; decisions 10b, 10c) | `eudoxys/dgen`: EIA-861M small-scale PV by state, month and sector, allocated by OEDI developable roof area (lidar counties) or housing units/floor area, shaped by PVWatts with NSRDB weather | `dgen=False`: ResStock/ComStock PV | monthly county sector DG = EIA × share (forced by `dgen`) |
@@ -300,7 +299,7 @@ each county's `cf` sums to 1.
 | county sector DG (decisions 10b, 10d) | `dgen.DG` ✔ (`eudoxys/dgen`, draft design; its `version` is `0.0.0`) |
 | industrial and agricultural electricity and shapes (decision 4b) | `industry.Inventory`, `industry.QPC`, `industry.LoadShape` ✔ (`eudoxys/industry`, `version` `0.0.0`; GDR 1832 manufacturing and OpenEI 6461 water shapes not read yet; no non-electric energy) |
 | public-service loads (decision 3c) | `public_services.PublicServices` ✔ (`eudoxys/public_services`, `version` `0.0.0`; CONUS and DC only) |
-| large data centers (decision 21) | `datacenters.Datacenters` ✔ (`eudoxys/datacenters`; listed sites only; no IT load shape) |
+| large data centers (decision 21) | `datacenters.Datacenters` ✔ (`eudoxys/datacenters`; over 40 MW, tracked by Epoch AI or with public power data; no IT load shape) |
 | TSGAM | `tsgam` (`cvxgrp/tsgam`) ✔; not a Eudoxys package |
 | WECC240 bus/node data | read from `eudoxys/wecc240` raw URLs or a sibling clone; not a declared dependency |
 
@@ -360,20 +359,14 @@ they bear on the version 1 contract.
   the `public_services` water out of the EIA industrial sales before
   scaling; the remaining error is that of the assumed share, and the
   `industry` catalog still scales to the full sales.
-- **Data centers billed as industrial.** Decision 4e deducts only the sites
-  found in the sales of six utilities. Others that utilities report as
-  industrial are still spread over the industrial codes. The `industry`
-  catalog still scales to the full sales.
-- **Unlisted data centers** are only in commercial, and only as far as
-  ComStock offices and the CBECS "other" floor area hold them (part 2 of
-  #92).
-- **WECC files.** The checked-in 2018-2022 WECC estimates predate decisions 21
-  and 4e. They have no data center sector (723 MW of listed IT load in
-  2018 and 1,419 MW in 2022), and their industrial load holds the
-  industrial-billed data centers of OR and WY.
-- **Data centers.** Only the listed facilities, at reported power
-  (load factor 1.0, flat), so county loads are lower bounds; the December 31
-  power of 2018-2025 applies to the whole year. `Estimator` needs NSRDB
+- **Data centers.** Only the facilities listed in `eudoxys/datacenters`, at
+  reported power (load factor 1.0, flat), so county loads are lower bounds;
+  the December 31 power of the Epoch AI facilities applies to the whole year
+  in 2018-2025. The listed data centers that
+  six utilities report as industrial in EIA-861 are taken out of the
+  industrial sales (decision 4e); others may remain in `Industrial`. The
+  `industry` catalog still scales to the full sales. Unlisted data centers
+  are only partly in commercial (#92, part 2). `Estimator` needs NSRDB
   weather, so it can't give the planned load of future years; `Datacenter`
   can.
 - **Assumptions.** WECC240 snapshot bus loads for node splits;

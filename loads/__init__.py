@@ -83,7 +83,7 @@ They are expected to satisfy the following:
   3. **Estimates for other periods.** `Estimator("County ST",years)` holds
      the weather variables used as inputs and a TSGAM estimate of one load
      column (`EstimatorConfig.enduse`, default `elec_total_MW`) for every
-     hour of the requested years. It includes the listed data centers
+     hour of the requested years. It includes the large data centers
      operating in each year, also given in `elec_datacenter_MW`.
 
   4. **Weather response.** Estimated load follows the county's outdoor
@@ -137,14 +137,13 @@ How the estimate is produced
     and public buildings to the commercial sector and electric transit to
     the transportation sector.
 
-  - Data center load (`loads.datacenter.Datacenter`) comes from the
-    `datacenters` package (https://www.eudoxys.com/datacenters): the listed
-    facilities by county and year, with a flat IT load and weather-dependent
-    cooling. `Total` has it as a sector, and `Estimator` adds the load of
-    each year to its prediction and does not train on it. The data centers
-    that utilities bill as industrial are taken out of the EIA-861 sales
-    that scale `Industrial` and `Agricultural`, so they are counted once
-    (issue #92).
+  - Large data center load (`loads.datacenter.Datacenter`) comes from the
+    `datacenters` package (https://www.eudoxys.com/datacenters): facilities
+    with more than 40 MW of current or planned IT power, by county and year,
+    with a flat IT load and weather-dependent cooling. `Total` has its 2018
+    load as a sector, and `Estimator` adds the load of each year to its
+    prediction, because it follows the build-out of the sites and not the
+    weather.
 
   - Transportation other than electric transit is not modeled.
 
@@ -190,9 +189,10 @@ What is not promised
   - Estimates only contain the weather inputs, the one estimated column and
     its data center part, not the full sector breakdown.
 
-  - Data center loads cover only the facilities listed in the
-    `datacenters` inventory, at their reported power, so they are
-    lower bounds by county. Estimates stop at the last year with weather
+  - Data center loads cover only the facilities listed in the `datacenters`
+    inventory, at their reported power, so they are lower bounds by county.
+    Data centers that utilities bill as industrial are taken out of the
+    industrial load where they could be found (DESIGN decision 4e). Estimates stop at the last year with weather
     data; use `loads.datacenter.Datacenter` for the planned load of later
     years.
 
@@ -417,7 +417,7 @@ flowchart TB
 
   - `loads.comstock`: 2018 commercial building end-use load data
 
-  - `loads.datacenter`: load data of listed data centers from
+  - `loads.datacenter`: large data center load data from
     `eudoxys/datacenters`
 
   - `loads.dgen`: legacy county distributed generation; not used by

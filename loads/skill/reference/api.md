@@ -52,8 +52,8 @@ distributed generation.
   CONUS and DC **[tested]**. The `nonelec_` columns don't change
   (`nonelec_transportation_MW` is 0).
 - `{fuel}_datacenter_MW` is `Datacenter(state, county, year=2018)`, zero in
-  most counties (listed sites operate in 21) **[tested]**; it is added after
-  the cache is read.
+  counties with no listed data center **[tested]**; it is added after the
+  cache is read.
 - Not calibrated to EIA or any reported total.
 - Cached as `loads/8/{state}/{county}/T_{fuel}_1h_sectors.csv.gz`; built
   from the cached `Residential`, `Commercial`, `Industrial` and
@@ -62,8 +62,7 @@ distributed generation.
 Fetches: ResStock/ComStock (OEDI S3), Census housing units, OpenEI floor
 area, the `industry` sources (NLR #97 inventory, EIA-861 industrial sales,
 Census QPC) and the NLR #97 non-electric energy of the deprecated modules.
-No weather, so no NSRDB credentials, except the 2018 weather of a county with
-a listed data center.
+No weather, so no NSRDB credentials.
 
 Class attributes worth knowing: `TRAINING_YEAR = 2018`, `SECTORS`,
 `FUELS`, `COLUMNS` (electric column descriptions), `CACHEDIR`,
@@ -199,13 +198,13 @@ Datacenter(state: str, county: str, *, year: int | list[int] = None, weather=Non
 Datacenter.table(state=None, year=None, weather=None)   # annual averages by county
 ```
 
-Hourly load of a county's listed data centers (`eudoxys/datacenters`,
+Hourly load of the large data centers of a county (`eudoxys/datacenters`,
 `DESIGN.md` decision 21), in the `Industrial` columns, for each `year`
 (default 2018): flat IT load at reported power
 (`LOAD_FACTOR = 1.0`) plus overhead in `elec_baseload_MW`, and cooling from
 the county's NSRDB weather in `elec_cooling_MW`. `weather=False` gives the
-IT load only. Only facilities listed in `datacenters`, so a lower bound: large
-sites without public power data are missing. A county with none operating gives zeros
+IT load only. Only the facilities listed in `datacenters` (more than 40 MW of
+current or planned IT power), so a lower bound. A county with none operating gives zeros
 and reads no weather **[tested]**. Years after 2025 use the planned power, so
 this, not `Estimator`, gives future data center load.
 
@@ -261,8 +260,7 @@ The prediction API (`DESIGN.md` decision 20), one string location
 `public_services=True` (default) and `enduse` `elec_total_MW` or
 `elec_net_MW`, `commercial` includes the `public_services` load except
 transit and `transportation` is the transit, as in `Total` (decision 3c),
-so the default training data equals `Total`'s `elec_total_MW` less its
-`elec_datacenter_MW`
+so the default training data equals `Total`'s `elec_total_MW`
 **[tested]**. For any other `enduse` (`nonelec_*`, `elec_baseload_MW`,
 ...) nothing is added and `transportation` is zero. An unknown sector
 raises `EstimatorError`.

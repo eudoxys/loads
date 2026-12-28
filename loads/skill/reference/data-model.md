@@ -81,7 +81,7 @@ order and nothing else (`schema.TOTAL_COLUMNS`):
 | `elec_industrial_MW` | `Industrial(..., dgen=False)["elec_total_MW"]` |
 | `elec_agricultural_MW` | `Agricultural(..., dgen=False)["elec_total_MW"]` |
 | `elec_transportation_MW` | `public_services` electric transit |
-| `elec_datacenter_MW` | `Datacenter(...)["elec_total_MW"]`: data centers listed in `eudoxys/datacenters` |
+| `elec_datacenter_MW` | `Datacenter(...)["elec_total_MW"]`: data centers listed in `datacenters` |
 | `elec_total_MW` | sum of the six sector columns |
 
 With `fuel="nonelec"` the columns are `nonelec_` instead. `Total` has no

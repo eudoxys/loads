@@ -170,8 +170,10 @@ the tracking issues above or open a new one.
 19d. **Data centers are in estimates, but only the listed ones.**
     `Estimator` adds the `Datacenter` load of each year to `elec_total_MW`
     (also in `elec_datacenter_MW`; don't add it again). It covers the
-    facilities listed in `datacenters`, at reported power, and
-    the December 31 power applies to the whole year through 2025. `Calibrate`
+    facilities over 40 MW listed in `datacenters`, from 2018, at reported
+    power. `Industrial` leaves out the ones found in industrial sales (19e).
+    The December 31
+    power of Epoch AI facilities applies to the whole year through 2025. `Calibrate`
     holds the column fixed; a panel needs `CalibrateConfig(fixed=...)`. →
     say so; leave `datacenter` out of `EstimatorConfig.sectors` to exclude it.
 

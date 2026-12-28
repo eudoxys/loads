@@ -2,7 +2,7 @@
 
 The total load module sums the residential, commercial, industrial,
 agricultural and transportation loads of a county for the 2018 reference
-year, and the county's data centers listed in `eudoxys/datacenters`. The commercial and transportation sectors include the county's
+year, and the county's large data centers. The commercial and transportation sectors include the county's
 public-service loads from `public_services`
 (https://github.com/eudoxys/public_services): street lighting, traffic
 signals, water and wastewater, water conveyance pumping and public buildings
@@ -94,13 +94,13 @@ Caveats
   - `public_services` has no non-electric load, so the `nonelec_` columns
     do not change.
 
-  - `elec_datacenter_MW` is the 2018 load of the data centers listed in the
+  - `elec_datacenter_MW` is the 2018 load of the large data centers in the
     `datacenters` inventory (`loads.datacenter.Datacenter`, DESIGN decision
-    21): 1,602 MW of IT load in 21 counties. A county with one needs its
-    2018 NSRDB weather for the cooling. Data centers that are not listed are
-    in the commercial sector only as far as ComStock offices and the CBECS
-    "other" floor area hold them (issue #92). Other large loads as defined
-    by NERC are not included as such.
+    21), zero in counties with none listed. In the others, its cooling needs
+    the county's 2018 NSRDB weather. The data centers that utilities report
+    as industrial in EIA-861 are taken out of `elec_industrial_MW` where they
+    could be found (issue #92, DESIGN decision 4e). Unlisted data centers and other large loads as
+    defined by NERC are not included as such.
 """
 
 import logging
@@ -142,8 +142,7 @@ class Total(pd.DataFrame):
       - `elec_transportation_MW`: total transportation loads (the
         `public_services` electric transit)
 
-      - `elec_datacenter_MW`: load of the data centers listed in
-        `eudoxys/datacenters` (zero in most counties)
+      - `elec_datacenter_MW`: loads of the listed data centers
 
       - `elec_total_MW`: total loads (sum of the sector loads)
 
@@ -176,7 +175,7 @@ class Total(pd.DataFrame):
         "elec_industrial_MW": "Total industrial loads",
         "elec_agricultural_MW": "Total agricultural loads",
         "elec_transportation_MW": "Total transportation loads",
-        "elec_datacenter_MW": "Loads of the data centers listed in eudoxys/datacenters",
+        "elec_datacenter_MW": "Large data center loads",
         "elec_total_MW": "Total loads",
     }
     """Electric columns and their descriptions"""
