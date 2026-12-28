@@ -1,4 +1,4 @@
-# eudoxys/loads — package design (draft 6)
+# eudoxys/loads — package design (draft 7)
 
 Status: draft, 2026-10-22. Reconstructed from the code on `main` at
 `608b9c4` to record the design for version 1; the decisions below describe
@@ -19,7 +19,9 @@ EIA industrial sales) and 10d (industrial DG in `Industrial` and
 `Agricultural`, #82), and edits decisions 2, 4 and 10b. Modeling notes and
 their numbers are in `loads/README.md`. 2026-12-18: decision 3c edited
 (`Estimator` trains with the `public_services` loads). Draft 6, 2026-12-28:
-adds decision 21 (large data centers from `eudoxys/datacenters`, #49).
+adds decision 21 (large data centers from `eudoxys/datacenters`, #49). Draft 7,
+2026-12-28: adds decision 4e (industrial-billed data centers taken out of the
+EIA industrial sales, #92).
 
 ## Purpose
 
@@ -65,6 +67,7 @@ reversed decision in place and note the date.
 | 8 | Columns encode fuel, category and unit: `{elec\|nonelec}_{baseload\|cooling\|heating\|total\|dg\|net}_MW`; `Total` reports `elec_{sector}_MW`. Weather columns keep `weather.Weather` names. |
 | 9 | Time index is hourly, tz-aware UTC, named `timestamp`, hour-beginning. |
 | 4d | Water supply and wastewater (NAICS 2213) are commercial by EIA's sector definitions and are in `public_services`, but utilities report some of their accounts as industrial in EIA-861 retail sales, and the inventory has no NAICS 2213 rows, so the state scaling would spread that share over the industrial and agricultural codes and count it twice. Before `industry.Inventory` scales the inventory, each state's EIA-861 industrial sales are reduced by `Industrial.WATER_SHARE` times its `public_services` `water_supply` + `wastewater` energy; `public_services` is unchanged. `WATER_SHARE=None` uses 0.5 (`loads._industry_load.DEFAULT_WATER_SHARE`), an assumption: no public source gives the industrial-billed share, and 0.5 minimizes the worst-case error for a share from 0 to 1. That error (at most half the state's water energy: 3.0% of industrial sales in the median state, 9.5% in CA, 19% in DC) falls on `Industrial`/`Agricultural`, the larger loads, rather than on `public_services`, where water is 27% of the load. A float or a `{state: share}` dict overrides it (not cached). Retail and wholesale conveyance pumping are not deducted; states outside CONUS and DC are not reduced. Options and numbers in `loads/README.md`. (#82, 2026-12-18) |
+| 4e | Data centers that utilities report as industrial in EIA-861 are taken out of the state's industrial sales before `industry.Inventory` scales the inventory, together with the water of decision 4d. The inventory has no data centers (NAICS 518210), so the scaling would spread them over the industrial and agricultural codes, and `loads.datacenter` would count them again. The energy is `loads/industrial_datacenters.csv` (by year and utility, 2018-2025: the sales of six utilities with one dominant data center customer less those of their other customers; built from EIA-861 by `python3 -m loads._industrial_datacenters`): 5.2 TWh in 2018, in OK, OR, SC and WY. The year is that of the sales used; after the table's last year, that year holds. Only sites found this way are deducted, so it is a lower limit. `Industrial.DATACENTERS=False` (inherited by `Agricultural`) leaves them in and is not cached. Cache versions: `I`/`A` 3, `Total` 8. The table may move to `eudoxys/datacenters`. (#92, 2026-12-28) |
 | 10 | DG is a negative load in `elec_dg_MW`; `elec_net_MW = elec_total_MW + elec_dg_MW`. |
 | 10b | `Residential` and `Commercial` keep ResStock/ComStock `elec_total_MW` (gross of on-site PV) but replace their PV in `elec_dg_MW` with the county's EIA-861M small-scale solar of the same sector from `eudoxys/dgen` (`dgen.DG(state,county,2018)["elec_dg_{residential,commercial}_MW"]`, ≤ 0), so `elec_net_MW` is on the basis of EIA-861 retail sales, which are net of behind-the-meter generation. On by default; `dgen=False` (or the class attribute `DGEN`) keeps the stock PV. Applied after `R.csv.gz`/`C.csv.gz` are read (they still hold the stock PV, cache versions unchanged); `dgen` caches its own result. `Total` builds its sectors with `dgen=False` (it sums gross load only, decision 20); `Estimator` asks for the sector DG only when `enduse` is `elec_net_MW` or `elec_dg_MW`. The industrial DG goes to `Industrial` and `Agricultural` (decision 10d); exports are not modeled. (#76, 2026-12-18; edited 2026-12-18 for #82) |
 | 10c | All DG comes from `eudoxys/dgen`. `loads.DG` is `dgen.DG` (re-exported), and the CLI `-G` and `loads.skill` (`county_loads(dg=True)`) merge its all-sector `elec_dg_MW` with `dgen.DG.merge`. `loads/dgen.py` (EIA-861M by load share) is left in place, unchanged, but no package code uses it; its module docstring explains how to replace its results with `eudoxys/dgen` by hand. The checked-in `wecc/county_dg*.csv.gz` files are not regenerated. Resolves open question 9 (2026-12-18). |
@@ -208,7 +211,7 @@ not the sector breakdown. `DG.merge` (`dgen.DG.merge`) adds the all-sector
 | commercial shape | NREL ComStock 2018 AMY (OEDI S3), by county | — (zero frame if a building type is absent) | — |
 | commercial scale | OpenEI #906 floor area | zero load (logged) | — |
 | commercial, buildings outside ComStock (decision 3b) | CBECS 2018 Tables C15 (region) and C13 (national, for suppressed cells) | flat baseload where the county has no ComStock load | allocated by OpenEI `no_match` floor area |
-| industrial, agricultural electricity (decisions 4b, 4d) | `eudoxys/industry`: NREL #97 county inventory by NAICS code (2014), Census QPC schedules | — | state totals scaled to EIA-861 industrial retail sales of the year less 0.5 × `public_services` water and wastewater (forced by `industry.Inventory`) |
+| industrial, agricultural electricity (decisions 4b, 4d, 4e) | `eudoxys/industry`: NREL #97 county inventory by NAICS code (2014), Census QPC schedules | — | state totals scaled to EIA-861 industrial retail sales of the year less 0.5 × `public_services` water and wastewater and less the industrial-billed data centers (decision 4e; forced by `industry.Inventory`) |
 | industrial, agricultural non-electric (decision 4c) | NREL #97 (2014) through the deprecated `loads.industry`/`loads.agriculture`; NAICS 11 from the agriculture end-use rows only | — | not checked |
 | public services (decision 3c) | `eudoxys/public_services` county table (2018 basis) and schedules | zero outside CONUS and DC | none in `loads` |
 | data centers (decision 21) | `eudoxys/datacenters`: inventory by year (Epoch AI, EIA-861, operator reports), NSRDB weather | zero (no listed facility, or before 2018) | none in `loads` |
@@ -280,7 +283,7 @@ each county's `cf` sums to 1.
 ## Files and formats
 
 - Cache: `{cache dir}/loads/{version}/{state}/{county}/{code}.csv.gz`, codes
-  `R`, `C`, `I_{year}`/`A_{year}` (`Industrial`/`Agricultural`, version 2), `T_{fuel}_1h_sectors` (`Total`, version 7), building types, `units`, `MWH_*`, `CF_*`.
+  `R`, `C`, `I_{year}`/`A_{year}` (`Industrial`/`Agricultural`, version 3), `T_{fuel}_1h_sectors` (`Total`, version 8), building types, `units`, `MWH_*`, `CF_*`.
 - Checked-in outputs are `.csv.gz` with hourly UTC rows and `County ST`
   columns. Their sizes (18–82 MB) make the repo large to clone (see open
   questions).
@@ -359,9 +362,11 @@ they bear on the version 1 contract.
 - **Data centers.** Only the facilities listed in `eudoxys/datacenters`, at
   reported power (load factor 1.0, flat), so county loads are lower bounds;
   the December 31 power of the Epoch AI facilities applies to the whole year
-  in 2018-2025. Listed data centers that utilities report as industrial in
-  EIA-861 are also in `Industrial` (at least 5.2 TWh in 2018), and unlisted
-  ones are only partly in commercial (#92). `Estimator` needs NSRDB
+  in 2018-2025. The listed data centers that
+  six utilities report as industrial in EIA-861 are taken out of the
+  industrial sales (decision 4e); others may remain in `Industrial`. The
+  `industry` catalog still scales to the full sales. Unlisted data centers
+  are only partly in commercial (#92, part 2). `Estimator` needs NSRDB
   weather, so it can't give the planned load of future years; `Datacenter`
   can.
 - **Assumptions.** WECC240 snapshot bus loads for node splits;

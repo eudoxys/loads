@@ -82,7 +82,7 @@ def test_total_adds_datacenters_after_the_cache(monkeypatch,tmp_path):
     index = pd.date_range("2018-01-01",periods=24,freq="1h",tz="UTC",name="timestamp")
     others = [f"elec_{x}_MW" for x in Total.SECTORS if x != "datacenter"]
     frame = pd.DataFrame({**{x:1.0 for x in others},"elec_total_MW":float(len(others))},index=index)
-    path = Cache(package="loads",version=7,path=["CA","Alameda","T_elec_1h_sectors.csv.gz"]).pathname
+    path = Cache(package="loads",version=8,path=["CA","Alameda","T_elec_1h_sectors.csv.gz"]).pathname
     frame.to_csv(path)
     monkeypatch.setattr(total_module,"Datacenter",
         lambda state,county,year:pd.DataFrame({"elec_total_MW":2.0},index=index))

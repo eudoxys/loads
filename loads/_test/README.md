@@ -159,11 +159,14 @@ archives are disabled, and `dgen.DG` is the synthetic DG of
 `Agricultural` and every other code to `Industrial` once, the QPC schedule in
 local standard time, the non-electric columns from the deprecated modules,
 the deduction of the industrial-billed `public_services` water from the
-EIA industrial sales and the `WATER_SHARE` setting, the split of the
+EIA industrial sales and the `WATER_SHARE` setting, the same for the
+industrial-billed data centers (`DATACENTERS`, the year used, a deduction
+larger than the sales, the checked-in table; issue #92), the split of the
 `dgen` industrial DG by energy, that the `other` DG is in
 neither, that net load is not clipped, cache reads, `refresh`, the
 state-wide and national `table()` and the CLI that prints it, and the
-`DeprecationWarning` of the deprecated modules. It takes a few seconds.
+`DeprecationWarning` of the deprecated modules. It takes a few seconds. One
+`network` test rebuilds the 2022 rows of the data center table from EIA-861.
 
 	pytest test_industrial_sectors.py
 

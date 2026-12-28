@@ -50,10 +50,11 @@ Caveats
     and are missing, so county loads are lower bounds. The US total is 1,602
     MW of IT load in 2018 and 10,817 MW in 2025.
 
-  - Some listed data centers are also in `Industrial`, because their utility
-    reports them as industrial in EIA-861, to which that load is scaled (at
-    least 5.2 TWh in 2018, in OR, OK, SC and WY). They are counted twice in
-    `Total` and `Estimator` until issue #92 is resolved.
+  - Some utilities report their data centers as industrial in EIA-861, to
+    which `Industrial` is scaled. Those found in the sales of six utilities
+    (5.2 TWh in 2018, in OR, OK, SC and WY) are taken out of that load, so
+    they are counted once (issue #92, DESIGN decision 4e). Others may remain
+    in it.
 
   - Years before `datacenters.Datacenters.FIRST_YEAR` (2018) have zero load.
 

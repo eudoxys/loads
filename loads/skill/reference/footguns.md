@@ -171,11 +171,17 @@ the tracking issues above or open a new one.
     `Estimator` adds the `Datacenter` load of each year to `elec_total_MW`
     (also in `elec_datacenter_MW`; don't add it again). It covers the
     facilities over 40 MW listed in `datacenters`, from 2018, at reported
-    power. Some are also in `Industrial` (at least 5.2 TWh in 2018, in OR, OK,
-    SC and WY; #92), so those states count them twice. The December 31
+    power. `Industrial` leaves out the ones found in industrial sales (19e).
+    The December 31
     power of Epoch AI facilities applies to the whole year through 2025. `Calibrate`
     holds the column fixed; a panel needs `CalibrateConfig(fixed=...)`. →
     say so; leave `datacenter` out of `EstimatorConfig.sectors` to exclude it.
+
+19e. **Some data centers were in industrial load.** Before #92, the data
+    centers that utilities bill as industrial (OK, OR, SC, VA, WY) were spread
+    over the state's `Industrial` and `Agricultural` load. The caches changed
+    version, but the archive ignores versions, so an archived `T_*` file may
+    still hold them. → `Total(st, co, refresh=True)` in those states.
 
 20. **`Industry`/`Agriculture` are deprecated** (`DeprecationWarning`;
     use `Industrial`/`Agricultural`), and so are `Total.INDUSTRY_LOADSHAPE`/

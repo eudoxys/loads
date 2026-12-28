@@ -55,7 +55,7 @@ distributed generation.
   counties with no listed data center **[tested]**; it is added after the
   cache is read.
 - Not calibrated to EIA or any reported total.
-- Cached as `loads/7/{state}/{county}/T_{fuel}_1h_sectors.csv.gz`; built
+- Cached as `loads/8/{state}/{county}/T_{fuel}_1h_sectors.csv.gz`; built
   from the cached `Residential`, `Commercial`, `Industrial` and
   `Agricultural` frames and `public_services` (package data).
 
@@ -149,13 +149,17 @@ manufacturing, flat otherwise) rotated onto UTC hours. NAICS 11 is
   `nonelec_total_MW`, indexed by `county` (by `state, county` without
   `state`) **[tested]**. The CLI prints it for `-D industrial` or
   `-D agricultural` without `-C` **[tested]**.
-- Cached without DG as `loads/2/{state}/{county}/{I|A}_{year}.csv.gz`.
+- Cached without DG as `loads/3/{state}/{county}/{I|A}_{year}.csv.gz`.
 - The EIA industrial sales are first reduced by `Industrial.WATER_SHARE`
   (default `None` = 0.5, an assumption) × the state's `public_services`
   water supply + wastewater energy, so the water that utilities bill as
   industrial isn't counted again in `Total` (decision 4d) **[tested]**. A
   float or `{state: share}` dict overrides it (and the result is not
   cached). `public_services` is not changed.
+- They are also reduced by the data centers found in the industrial sales of
+  six utilities (OK, OR, SC, VA, WY; 5.2 TWh in 2018), which `Datacenter`
+  supplies (decision 4e) **[tested]**. A lower limit: others may remain.
+  `Industrial.DATACENTERS = False` leaves them in (not cached).
 
 Fetches: `data.nlr.gov` (#97 inventory), EIA-861 annual sales, Census QPC
 (manufacturing only), the deprecated modules' #97 files; with `dgen`, EIA
@@ -200,8 +204,7 @@ Hourly load of the large data centers of a county (`eudoxys/datacenters`,
 (`LOAD_FACTOR = 1.0`) plus overhead in `elec_baseload_MW`, and cooling from
 the county's NSRDB weather in `elec_cooling_MW`. `weather=False` gives the
 IT load only. Only the facilities listed in `datacenters` (more than 40 MW of
-current or planned IT power), so a lower bound; some are also in `Industrial`
-(#92). A county with none operating gives zeros
+current or planned IT power), so a lower bound. A county with none operating gives zeros
 and reads no weather **[tested]**. Years after 2025 use the planned power, so
 this, not `Estimator`, gives future data center load.
 

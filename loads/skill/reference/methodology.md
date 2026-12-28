@@ -40,7 +40,8 @@ one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate 
    electricity by NAICS code (NLR submission #97, scaled so each state's
    total equals the year's EIA-861 industrial retail sales less 0.5 × the
    state's `public_services` water and wastewater, the share assumed to
-   be billed as industrial; decision 4d) times its NAICS
+   be billed as industrial; decision 4d, and less the data centers found
+   in the industrial sales of six utilities; decision 4e) times its NAICS
    shape: Census QPC operating schedules for manufacturing, flat for
    agriculture, mining and the rest. NAICS 11 is agricultural. Not
    weather-driven. Non-electric load is the unscaled 2014 #97 energy of the

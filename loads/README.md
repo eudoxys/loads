@@ -98,6 +98,66 @@ equal the reduced sales. `public_services` is not changed.
   commercial sales by state. CA matters most (19% of its industrial sales)
   (#86).
 
+## Data Centers in Industrial Sales
+
+Issue #92 (DESIGN decision 4e). Some utilities report data centers as
+industrial in EIA-861. The `industry` inventory has none (NAICS 518210 is left
+out), so the state scaling spread their energy over factories and farms, and
+`loads.datacenter` counts the same load where it is.
+
+`Industrial` and `Agricultural` are therefore scaled to the EIA-861 industrial
+sales less the industrial-billed water (above) and less the data centers in
+`industrial_datacenters.csv`. `Industrial.DATACENTERS = False` leaves them in.
+
+### `industrial_datacenters.csv`
+
+Source: EIA, *Form EIA-861 detailed data files*, 2018-2025,
+https://www.eia.gov/electricity/data/eia861/, read through `eia.Form861Sales`,
+2026-12-28. To rebuild it, run `python3 -m loads._industrial_datacenters`.
+
+Six utilities have one dominant data center customer. Its energy is the
+utility's sales less those of the other customers (GWh):
+
+| State | Utility (EIA number) | Data center | Other customers (MWh) | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| OK | Grand River Dam Authority (7490) | Google Pryor | 940,000 | 1,400 | 1,576 | 2,030 | 2,337 | 2,701 | 3,086 | 3,340 | 4,151 |
+| OR | Northern Wasco County PUD (13788) | Google The Dalles | 93,554 | 532 | 652 | 730 | 856 | 911 | 1,053 | 1,170 | 0 |
+| OR | Umatilla Electric Coop (19325) | Amazon | 722,797 | 1,432 | 1,914 | 2,682 | 3,791 | 4,785 | 0 | 0 | 0 |
+| SC | Berkeley Electric Coop (1613) | Google Berkeley County | 37,030 | 1,253 | 1,421 | 1,691 | 2,017 | 0 | 0 | 0 | 0 |
+| VA | Mecklenburg Electric Coop (12260) | Microsoft | 112,072 | 0 | 0 | 0 | 0 | 273 | 0 | 0 | 0 |
+| WY | Cheyenne Light Fuel & Power (3461) | Microsoft Cheyenne | 206,751 | 623 | 680 | 730 | 722 | 849 | 0 | 0 | 0 |
+| | **Total** | | | **5,240** | **6,243** | **7,863** | **9,722** | **9,519** | **4,139** | **4,510** | **4,151** |
+
+- Years with zero have no row. The customer is then in the commercial class
+  (for Mecklenburg before 2022, no such load was found).
+- The other customers' energy is the industrial sales after the class change
+  (1613, 3461, 12260, 19325) or before the campus opened (13788, 2005). For
+  7490 it is from Google's part of the utility's revenue, and commercial and
+  industrial sales are used together.
+- Columns: `year`, `state`, `utility_id` (EIA number), `utility`, `facility`,
+  `industrial_MWh`, `method`.
+- `datacenters/data/supplement.csv` is not used, because it holds the older part
+  of a campus at an earlier value once other buildings are listed separately.
+  The utility's sales include all buildings.
+
+### Effect
+
+- Oregon industrial and agricultural electricity falls by 1,965 GWh in 2018
+  (14.1% of its industrial sales) and by 5,696 GWh in 2022. States without a
+  row don't change.
+- Wasco OR, 2018: industrial 73.8 GWh, agricultural 17.1 GWh and data centers
+  512.1 GWh, of 857.3 GWh.
+
+### Limits
+
+- Only sites found from utility sales are taken out. Other data centers that
+  utilities report as industrial stay in, spread over the state's industry.
+- After the table's last year (2025), its values hold.
+- Data centers that are not listed in `datacenters` are only in commercial, and
+  only as far as ComStock offices and the CBECS "other" floor area hold them.
+  Part 2 of #92 is to add the rest.
+- The `industry` catalog still scales to the full sales.
+
 ## Industrial and Agricultural Loads
 
 `Industrial` and `Agricultural` (DESIGN decisions 4, 4b, 4c) replace the
@@ -105,10 +165,11 @@ flat 2014 energy of the deprecated `Industry` and `Agriculture`.
 
 - **Energy.** `industry.Inventory`: NREL #97 county electricity by NAICS
   code (2014), scaled so each state's total equals the year's EIA-861
-  industrial sales less the industrial-billed water (above). The county and
+  industrial sales less the industrial-billed water and data centers (above). The county and
   NAICS mix stays the 2014 one. NAICS 11 goes to `Agricultural`, every other
   inventory code to `Industrial`. That includes codes the `industry` catalog
-  leaves out, such as construction, so the state total matches EIA.
+  leaves out, such as construction, so the state total matches EIA less
+  the deductions.
 - **Shape.** `industry.LoadShape` by NAICS code: Census QPC operating
   schedules for manufacturing (`BASELOAD = 0.35` off shift, operation from
   06:00 local standard time, both assumptions), flat for agriculture,
@@ -205,10 +266,9 @@ load of the large data centers of a county from
   so targets include it, and only the rest of the load is scaled. Without
   this, the load of a county with a data center would absorb part of the
   error of the estimate, and vice versa.
-- **Double count (#92).** `Industrial` is scaled to EIA-861 industrial sales.
-  Some utilities report their data centers in those sales, at least 5.2 TWh in
-  2018: 14% of the industrial sales of OR, 7% of OK, 6% of WY and 5% of SC.
-  Those data centers are now in both sectors. #92 has the correction.
+- **Counted once (#92).** Data centers that utilities report as industrial are
+  taken out of `Industrial` where they could be found (see *Data Centers in
+  Industrial Sales*).
 - **Unlisted data centers.** Commercial has the server rooms of offices, and
   some data centers in the CBECS "other" buildings. Those that are neither
   there nor in the inventory are missing (#92).

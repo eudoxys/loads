@@ -119,9 +119,10 @@ How the estimate is produced
     `loads.agricultural.Agricultural`) come from the `industry` package
     (https://www.eudoxys.com/industry): the NLR county inventory of
     electricity by NAICS code, scaled so that each state's total equals the
-    year's EIA-861 industrial retail sales less the water and wastewater
-    energy that utilities bill as industrial (an assumed half of the
-    `public_services` water, which `Total` already holds; see
+    year's EIA-861 industrial retail sales less the water, wastewater and
+    data center energy that utilities bill as industrial (an assumed half of
+    the `public_services` water and the data centers of six utilities, which
+    `Total` already holds; see
     `loads/README.md`), shaped hourly by NAICS code
     (Census QPC operating schedules for manufacturing, continuous operation
     otherwise). NAICS 11 is agricultural, every other code industrial. Their
@@ -190,8 +191,8 @@ What is not promised
 
   - Data center loads cover only the facilities listed in the `datacenters`
     inventory, at their reported power, so they are lower bounds by county.
-    Some are also in the industrial load (at least 5.2 TWh in 2018, see
-    `loads.datacenter` and issue #92). Estimates stop at the last year with weather
+    Data centers that utilities bill as industrial are taken out of the
+    industrial load where they could be found (DESIGN decision 4e). Estimates stop at the last year with weather
     data; use `loads.datacenter.Datacenter` for the planned load of later
     years.
 

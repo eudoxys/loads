@@ -5,7 +5,8 @@ the NAICS 11 (agriculture, forestry, fishing and hunting) electricity of the
 [`industry`](https://www.eudoxys.com/industry) inventory
 (`industry.Inventory`, NREL #97 scaled so that each state's total over all
 NAICS codes equals the year's EIA-861 industrial retail sales less the
-industrial-billed water and wastewater, see `loads.industrial`), shaped with
+industrial-billed water, wastewater and data centers, see
+`loads.industrial`), shaped with
 the `industry.LoadShape` of each code (continuous operation). It is the
 complement of `loads.industrial.Industrial`, which leaves NAICS 11 out
 (DESIGN decision 4b), and replaces the deprecated

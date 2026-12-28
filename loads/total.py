@@ -97,9 +97,9 @@ Caveats
   - `elec_datacenter_MW` is the 2018 load of the large data centers in the
     `datacenters` inventory (`loads.datacenter.Datacenter`, DESIGN decision
     21), zero in counties with none listed. In the others, its cooling needs
-    the county's 2018 NSRDB weather. Some of these data centers are also in
-    `elec_industrial_MW`, because their utility reports them as industrial in
-    EIA-861 (issue #92). Unlisted data centers and other large loads as
+    the county's 2018 NSRDB weather. The data centers that utilities report
+    as industrial in EIA-861 are taken out of `elec_industrial_MW` where they
+    could be found (issue #92, DESIGN decision 4e). Unlisted data centers and other large loads as
     defined by NERC are not included as such.
 """
 
@@ -212,7 +212,7 @@ class Total(pd.DataFrame):
         # identify location of cached results
         if self.CACHEDIR:
             Cache.CACHEDIR = self.CACHEDIR
-        cache = Cache(package="loads",version=7,path=[state,county,f"T_{fuel}_1h_sectors.csv.gz"])
+        cache = Cache(package="loads",version=8,path=[state,county,f"T_{fuel}_1h_sectors.csv.gz"])
 
         # load from cache
         data = None
