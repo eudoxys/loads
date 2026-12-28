@@ -167,7 +167,7 @@ the tracking issues above or open a new one.
     fix did not change the cache versions. → for the counties listed in #89, rebuild with
     `Residential(st, co, refresh=True)`, then `Total` and `Estimator`.
 
-19d. **Data centers are in estimates, but only the listed ones.**
+19d. **Listed data centers are in estimates as their own column.**
     `Estimator` adds the `Datacenter` load of each year to `elec_total_MW`
     (also in `elec_datacenter_MW`; don't add it again). It covers the
     facilities over 40 MW listed in `datacenters`, from 2018, at reported
@@ -182,6 +182,17 @@ the tracking issues above or open a new one.
     over the state's `Industrial` and `Agricultural` load. The caches changed
     version, but the archive ignores versions, so an archived `T_*` file may
     still hold them. → `Total(st, co, refresh=True)` in those states.
+
+19f. **Unlisted data centers are in commercial, spread by floor area.** `Total`
+    and `Estimator` add them to the commercial sector (32 TWh in 2018, 108 in
+    2023 and later), with no column of their own; `Commercial` alone doesn't
+    have them. Counties with many unlisted sites (Loudoun VA) are far too low.
+    → get the part with `Datacenter.table(year=y, unlisted=True)`; set
+    `Datacenter.FLOORAREA_SHARE` below 1 to spread the rest by the IM3 data
+    center atlas, or `Datacenter.UNLISTED = False` to leave them out. Set
+    these before loading, and don't reuse `Energy` or `aggregate` caches made
+    with other settings. Archived `T_*` files from before #92 count part of
+    them twice; use `refresh=True`.
 
 20. **`Industry`/`Agriculture` are deprecated** (`DeprecationWarning`;
     use `Industrial`/`Agricultural`), and so are `Total.INDUSTRY_LOADSHAPE`/

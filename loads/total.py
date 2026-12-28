@@ -53,16 +53,17 @@ Their 2018 energy (GWh) is
 which outputs
 
     elec_residential_MW        3552.7
-    elec_commercial_MW         8445.8
+    elec_commercial_MW         8487.0
     elec_industrial_MW         1348.7
     elec_agricultural_MW         21.1
     elec_transportation_MW      160.2
     elec_datacenter_MW            0.0
-    elec_total_MW             13528.5
+    elec_total_MW             13569.7
     dtype: float64
 
-The commercial column includes 2327.7 GWh and the transportation column
-160.2 GWh of `public_services` load.
+The commercial column includes 2327.7 GWh of `public_services` load and 191.8
+GWh of unlisted data centers, and the transportation column 160.2 GWh of
+`public_services` load.
 
 To get the non-electric sector loads instead use
 
@@ -99,8 +100,16 @@ Caveats
     21), zero in counties with none listed. In the others, its cooling needs
     the county's 2018 NSRDB weather. The data centers that utilities report
     as industrial in EIA-861 are taken out of `elec_industrial_MW` where they
-    could be found (issue #92, DESIGN decision 4e). Unlisted data centers and other large loads as
-    defined by NERC are not included as such.
+    could be found (issue #92, DESIGN decision 4e).
+
+  - The data centers that are not in that inventory are in
+    `elec_commercial_MW` (issue #92, DESIGN decision 3d): the national data
+    center energy less the listed sites and the server rooms of ComStock
+    offices, 31.8 TWh in 2018, spread over the counties by commercial floor
+    area. It is an estimate, and a county with large unlisted sites has much
+    more. `loads.datacenter.Datacenter.UNLISTED = False` leaves it out, and
+    `FLOORAREA_SHARE` changes how it is spread. Other large loads as defined
+    by NERC are not included as such.
 """
 
 import logging
@@ -116,6 +125,7 @@ from loads.commercial import Commercial
 from loads.industrial import Industrial
 from loads.agricultural import Agricultural
 from loads.datacenter import Datacenter
+from loads._datacenter_remainder import county_load
 from loads.industry import Industry
 from loads.agriculture import Agriculture
 
@@ -133,7 +143,8 @@ class Total(pd.DataFrame):
       - `elec_residential_MW`: total residential building loads
 
       - `elec_commercial_MW`: total commercial building loads, plus every
-        `public_services` load except transit
+        `public_services` load except transit, and the data centers that are
+        not listed
 
       - `elec_industrial_MW`: total industrial loads
 
@@ -171,7 +182,7 @@ class Total(pd.DataFrame):
 
     COLUMNS = {
         "elec_residential_MW": "Total residential building loads",
-        "elec_commercial_MW": "Total commercial building loads",
+        "elec_commercial_MW": "Total commercial building, public service and unlisted data center loads",
         "elec_industrial_MW": "Total industrial loads",
         "elec_agricultural_MW": "Total agricultural loads",
         "elec_transportation_MW": "Total transportation loads",
@@ -212,11 +223,15 @@ class Total(pd.DataFrame):
         # identify location of cached results
         if self.CACHEDIR:
             Cache.CACHEDIR = self.CACHEDIR
-        cache = Cache(package="loads",version=8,path=[state,county,f"T_{fuel}_1h_sectors.csv.gz"])
+        cache = Cache(package="loads",version=9,path=[state,county,f"T_{fuel}_1h_sectors.csv.gz"])
+
+        # the cached commercial load is without the CBECS "other" computing that
+        # the unlisted data centers replace (DESIGN decision 3d)
+        default = Datacenter.UNLISTED
 
         # load from cache
         data = None
-        if not refresh and cache.download():
+        if default and not refresh and cache.download():
             try:
                 data = pd.read_csv(cache.pathname,index_col=[0],parse_dates=[0])
                 _logger.debug(f"{cache=} ok")
@@ -229,11 +244,12 @@ class Total(pd.DataFrame):
 
         if data is None:
             data = self._sum_sectors(state,county,fuel,refresh)
-            data.to_csv(cache.pathname,
-                index=True,
-                header=True,
-                compression="gzip" if cache.pathname.endswith(".gz") else None,
-                )
+            if default:
+                data.to_csv(cache.pathname,
+                    index=True,
+                    header=True,
+                    compression="gzip" if cache.pathname.endswith(".gz") else None,
+                    )
 
         # make index UTC
         if not data.index.tz:
@@ -247,6 +263,14 @@ class Total(pd.DataFrame):
         load = load.reindex(data.index).fillna(0.0)
         data[f"{fuel}_total_MW"] += load
         data.insert(data.columns.get_loc(f"{fuel}_total_MW"),f"{fuel}_datacenter_MW",load)
+
+        # so are the unlisted ones, in commercial, because their energy
+        # changes with the inventory (DESIGN decision 3d)
+        if fuel == "elec" and Datacenter.UNLISTED:
+            load = county_load(state,county,self.TRAINING_YEAR)["elec_total_MW"]
+            load = load.reindex(data.index).fillna(0.0)
+            data["elec_commercial_MW"] += load
+            data["elec_total_MW"] += load
 
         super().__init__(data.rename_axis("timestamp"))
 

@@ -189,7 +189,10 @@ What is not promised
   - Estimates only contain the weather inputs, the one estimated column and
     its data center part, not the full sector breakdown.
 
-  - Data center loads cover only the facilities listed in the `datacenters`
+  - Unlisted data centers are in the commercial load as one national estimate
+    spread by commercial floor area (DESIGN decision 3d).
+
+  - `Datacenter` loads cover only the facilities listed in the `datacenters`
     inventory, at their reported power, so they are lower bounds by county.
     Data centers that utilities bill as industrial are taken out of the
     industrial load where they could be found (DESIGN decision 4e). Estimates stop at the last year with weather

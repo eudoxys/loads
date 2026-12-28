@@ -154,8 +154,7 @@ utility's sales less those of the other customers (GWh):
   utilities report as industrial stay in, spread over the state's industry.
 - After the table's last year (2025), its values hold.
 - Data centers that are not listed in `datacenters` are only in commercial, and
-  only as far as ComStock offices and the CBECS "other" floor area hold them.
-  Part 2 of #92 is to add the rest.
+  as an estimate (see *Unlisted Data Centers*).
 - The `industry` catalog still scales to the full sales.
 
 ## Industrial and Agricultural Loads
@@ -233,7 +232,9 @@ includes the `public_services` load except transit and its `transportation`
 sector is the transit (DESIGN decision 3c). The load is added only for the
 `elec_total_MW` and `elec_net_MW` enduses. The default training data then
 equals `Total`'s `elec_total_MW` in every hour (Alameda CA, 2018: 13,528.5
-GWh, of which 2,487.9 GWh is `public_services`).
+GWh with `Datacenter.UNLISTED = False`, of which 2,487.9 GWh is
+`public_services`). `Total` also has the listed and unlisted data centers of
+2018, which `Estimator` adds after the fit.
 
 ## Large Data Centers
 
@@ -269,13 +270,125 @@ load of the large data centers of a county from
 - **Counted once (#92).** Data centers that utilities report as industrial are
   taken out of `Industrial` where they could be found (see *Data Centers in
   Industrial Sales*).
-- **Unlisted data centers.** Commercial has the server rooms of offices, and
-  some data centers in the CBECS "other" buildings. Those that are neither
-  there nor in the inventory are missing (#92).
+- **Unlisted data centers** are in commercial (see the next section).
 - **Shape.** The IT load is flat at the reported power (load factor 1.0); no
   public hourly shape is used. Cooling follows the county's NSRDB weather.
 - **Future years.** `Estimator` stops at the last year with NSRDB weather.
   `Datacenter` alone gives the planned load of later years.
+
+## Unlisted Data Centers
+
+DESIGN decision 3d (issue #92). `datacenters` lists only large sites with public
+power data. The others are estimated as one national remainder and added to the
+commercial sector of `Total` and `Estimator`. `Commercial` alone doesn't have
+them. For a year `y`, in facility energy (IT, overhead and cooling):
+
+    R(y) = N(y) - L(y) - E
+
+| TWh/yr | 2014 | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `N`, national | 58 | 68 | 76 | 88 | 105 | 127 | 150 | 176 | 194.7 | 241.2 |
+| `L`, listed sites | 0 | 0 | 15.9 | 18.2 | 23.4 | 27.6 | 32.0 | 39.8 | 58.4 | 105.0 |
+| `E`, ComStock offices | 28.3 | 28.3 | 28.3 | 28.3 | 28.3 | 28.3 | 28.3 | 28.3 | 28.3 | 28.3 |
+| **`R`, remainder** | **29.7** | **39.7** | **31.8** | **41.4** | **53.2** | **71.1** | **89.7** | **107.9** | **107.9** | **107.9** |
+
+- **`N`** is the US data center energy without cryptocurrency from LBNL, *2024
+  United States Data Center Energy Usage Report* (LBNL-2001637). The text gives
+  2014-2016, 2018 and 2023. 2019-2022 are read from the plot of the same series
+  in the *2025 Update* (LBNL-2001758, Figure 2) to about 1 TWh; 2017 is less
+  certain. Years before 2014 use 2014.
+- **After 2023**, `N` is the 2023 value plus the growth of the listed sites, so
+  `R` stays at its 2023 value. As a check, the *2025 Update* has 192 TWh for
+  2024 (194.7 here) and about 235 for 2025 (241.2 here). It also lowers 2023 to
+  about 168 TWh, which is not used here.
+- **`L`** is calculated from the inventory with the COMstock reference weather.
+  When a site is added to `datacenters`, `R` falls by its energy. The first use
+  of a year takes several seconds, then `L` is read from the cache
+  (`loads/0/US/datacenters_{year}_{key}.csv`, with a key of the inventory).
+- **`E`** is the server rooms that ComStock has in offices: 38% of large offices
+  (4,846 million sf) and 20% of medium offices (4,575 million sf), 2% of the
+  floor area, 44 W/sf (ComStock Reference Documentation, NREL/TP-5500-83819),
+  8,760 h, and one third more for cooling (an assumption). The density is a
+  design value, so `E` is an upper estimate and `R` a lower one.
+- **Range of `R`.** Without the cooling, `E` is 21.2 TWh. At half the design
+  density, with cooling, it is 14.2 TWh. `R` is then 32 to 46 TWh in 2018 and
+  108 to 122 TWh in 2023, before the error of `N` and `L`. The listed sites
+  use their reported power at a load factor of 1.0, which can make `L` too high
+  and `R` too low.
+
+### CBECS "other" computing
+
+The unmatched floor area (decision 3b) includes the CBECS "other" activity,
+which has data centers in it. Of its 70 TWh, 21 is computing (CBECS 2018 Table
+E5). That and its part of cooling and ventilation, together 26 TWh, are taken
+out of `Commercial.unmatched_energy()`, because `R` supplies them. The activity
+also has laboratories, so part of this is not data centers. The net change of
+the national commercial load in 2018 is therefore +6 TWh.
+
+### Settings
+
+Both are attributes of `loads.Datacenter`:
+
+- `UNLISTED` (default `True`): `False` leaves the remainder out and puts the
+  CBECS computing back, always together. `Total` is then built without its
+  cache.
+- `FLOORAREA_SHARE` (default 1.0): the fraction of `R` that is spread over the
+  counties by commercial floor area (`Floorarea` without apartments). The rest
+  is spread by the data center building area in the IM3 Open Source Data Center
+  Atlas (PNNL, https://github.com/IMMM-SFA/datacenter-atlas), without the listed
+  sites. The atlas (0.8 MB) is downloaded on first use when the fraction is
+  less than 1.
+
+For example, to spread half of it by the atlas and review the result use
+
+    from loads import Datacenter
+    Datacenter.FLOORAREA_SHARE = 0.5
+    Datacenter.table(year=2023,unlisted=True)
+
+Set it before the loads are built. The caches of `Energy` and `aggregate` don't
+have the settings in their names, so use `refresh=True` or another cache folder
+after a change.
+
+Average load of the unlisted data centers in 2023 (MW):
+
+| `FLOORAREA_SHARE` | Los Angeles CA | Alameda CA | Loudoun VA |
+|---|---:|---:|---:|
+| 1.0 (default) | 359.6 | 74.4 | 18.4 |
+| 0.5 | 204.7 | 49.4 | 1,064.3 |
+| 0.0 | 49.8 | 24.4 | 2,110.1 |
+
+### `datacenter_atlas_matches.csv`
+
+The atlas rows that are sites in `datacenters`: `atlas_id`, `type` (`building` or
+`campus`) and `data_center` (the name in `datacenters`). They were matched by
+operator, name and distance with a rule for each site (2026-12-28). 51 sites have
+a row; the maintainer has not checked them yet.
+Add rows when `datacenters` gets a new site. The atlas is under the Open Database
+License and uses OpenStreetMap data; only its row ids are kept here.
+
+### Effect
+
+- Alameda CA, 2018: 191.8 GWh of unlisted data centers are added and 150.6 GWh
+  of CBECS computing is taken out. Commercial goes from 8,445.8 to 8,487.0 GWh.
+- The remainder is 1.9% of the EIA-861 commercial sales in 2018 and 6.4% in 2023.
+  The largest state share is 3.4% in 2018 and 12.5% in 2023 (HI).
+- Commercial load (with `public_services`) as a share of EIA-861 commercial sales
+  in 2018: AZ 88%, CO 89%, ID 74%, NV 86%, OR 73%, UT 77%, WA 73%, WY 33%. CA is
+  126%, and was 125% before this change: its sales are net of rooftop solar and
+  don't have the wholesale conveyance pumping. The other states were not
+  calculated.
+
+### Limits
+
+- Floor area doesn't show where data centers are. Counties with many unlisted
+  sites, such as Loudoun VA, are far too low, and others are too high. Lower
+  `FLOORAREA_SHARE` for studies of those counties.
+- The atlas has no power or opening dates, so its present sites are used for all
+  years. A campus without buildings is counted at 0.2 of its land area.
+- Unlisted data centers that utilities bill as industrial are still in
+  `Industrial` too, and are counted twice.
+- An archived `T_*` file from before this change still has the CBECS computing.
+  Use `Total(...,refresh=True)`.
 
 ## Deprecated Modules
 

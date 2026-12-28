@@ -163,18 +163,21 @@ buildings, ...) and transportation its electric transit, from
 which outputs
 
     elec_residential_MW        3552.7
-    elec_commercial_MW         8445.8
+    elec_commercial_MW         8487.0
     elec_industrial_MW         1348.7
     elec_agricultural_MW         21.1
     elec_transportation_MW      160.2
     elec_datacenter_MW            0.0
-    elec_total_MW             13528.5
+    elec_total_MW             13569.7
     dtype: float64
 
 `Total` only sums the sectors: it has no weather, distributed generation or
 net load columns and does not predict other years. `elec_datacenter_MW` is the
 2018 load of the data centers listed in
 [`datacenters`](https://www.eudoxys.com/datacenters) (none in Alameda County).
+The data centers that are not listed are estimated as one national total and
+added to commercial (`Datacenter.UNLISTED`, `Datacenter.FLOORAREA_SHARE`; see
+[`loads/README.md`](loads/README.md)).
 `Estimator` adds the load of those operating in each year it estimates, and
 `Datacenter("VA","Prince William",year=2024)` gives the load alone.
 

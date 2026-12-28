@@ -82,10 +82,16 @@ def test_total_adds_datacenters_after_the_cache(monkeypatch,tmp_path):
     index = pd.date_range("2018-01-01",periods=24,freq="1h",tz="UTC",name="timestamp")
     others = [f"elec_{x}_MW" for x in Total.SECTORS if x != "datacenter"]
     frame = pd.DataFrame({**{x:1.0 for x in others},"elec_total_MW":float(len(others))},index=index)
-    path = Cache(package="loads",version=8,path=["CA","Alameda","T_elec_1h_sectors.csv.gz"]).pathname
+    path = Cache(package="loads",version=9,path=["CA","Alameda","T_elec_1h_sectors.csv.gz"]).pathname
     frame.to_csv(path)
-    monkeypatch.setattr(total_module,"Datacenter",
-        lambda state,county,year:pd.DataFrame({"elec_total_MW":2.0},index=index))
+    class Load(pd.DataFrame):
+        """Synthetic load of the listed data centers"""
+        UNLISTED = True
+        def __init__(self,state,county,year):
+            super().__init__({"elec_total_MW":2.0},index=index)
+    monkeypatch.setattr(total_module,"Datacenter",Load)
+    monkeypatch.setattr(total_module,"county_load", # none unlisted
+        lambda state,county,year:pd.DataFrame({"elec_total_MW":0.0},index=index))
     data = Total("CA","Alameda")
     assert list(data.columns) == list(Total.COLUMNS)
     assert (data["elec_datacenter_MW"] == 2.0).all()
@@ -114,6 +120,7 @@ def offline(monkeypatch):
         index = _january(year).index
         load = 0.0 if year == 2018 else 100.0*(year-2018)
         return pd.DataFrame({"elec_total_MW":load,"elec_cooling_MW":load/10},index=index)
+    datacenter.UNLISTED = False # see test_datacenter_remainder.py
     monkeypatch.setattr(estimator_module,"Weather",lambda state,county,year:_january(year))
     monkeypatch.setattr(Estimator,"_load_sectors",classmethod(sectors))
     monkeypatch.setattr(estimator_module,"Datacenter",datacenter)

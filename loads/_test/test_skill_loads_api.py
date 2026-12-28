@@ -86,10 +86,13 @@ def test_total_sums_sectors_only(monkeypatch, tmp_path):
     monkeypatch.setattr(total, "Industrial", inventory(3.0))
     monkeypatch.setattr(total, "Agricultural", inventory(1.0))
     monkeypatch.setattr(total, "PublicServices", Public)
+    # DESIGN.md decision 3d: unlisted data centers folded into commercial
+    monkeypatch.setattr(total, "county_load",
+                        lambda state, county, year: pd.DataFrame({"elec_total_MW": 4.0}, index=idx))
     out = loads.Total("CA", "Alameda", refresh=True)
     assert tuple(out.columns) == schema.TOTAL_COLUMNS  # no weather, DG or net load
     assert out.index.name == "timestamp" and str(out.index.tz) == "UTC"
-    assert np.allclose(out["elec_total_MW"], 37.0) and np.allclose(out["elec_commercial_MW"], 22.0)
+    assert np.allclose(out["elec_total_MW"], 41.0) and np.allclose(out["elec_commercial_MW"], 26.0)
     assert np.allclose(out["elec_transportation_MW"], 1.0)
     non = loads.Total("CA", "Alameda", fuel="nonelec", refresh=True)
     assert list(non.columns) == [c.replace("elec_", "nonelec_") for c in schema.TOTAL_COLUMNS]
@@ -132,6 +135,7 @@ def test_total_legacy_loadshape_warns(monkeypatch, tmp_path):
         return pd.DataFrame({"elec_total_MW": 5.0 * loadshape[0], "nonelec_total_MW": 0.0}, index=idx)
 
     monkeypatch.setattr(Cache, "CACHEDIR", str(tmp_path))
+    monkeypatch.setattr(loads.Datacenter, "UNLISTED", False)
     for name in ("Residential", "Commercial", "Industrial", "Agricultural"):
         monkeypatch.setattr(total, name, stock)
     monkeypatch.setattr(total, "Industry", legacy)
@@ -525,7 +529,7 @@ def test_estimator_trains_with_public_services(monkeypatch):
     assert np.allclose(load(enduse="elec_total_MW", public_services=False)["elec_total_MW"], 34.0)
     assert np.allclose(load(enduse="nonelec_total_MW")["nonelec_total_MW"], 17.0)  # no non-electric load
     commercial = est.Estimator._load_sectors(["commercial"], "CA", "Alameda", "elec_total_MW")
-    assert np.allclose(commercial["elec_total_MW"], 22.0)  # as Total's elec_commercial_MW
+    assert np.allclose(commercial["elec_total_MW"], 22.0)  # as Total's elec_commercial_MW, without the unlisted data centers
     transit = est.Estimator._load_sectors(["transportation"], "CA", "Alameda", "elec_total_MW")
     assert transit.index.equals(idx) and np.allclose(transit["elec_total_MW"], 1.0)
     with pytest.raises(est.EstimatorError):
@@ -538,6 +542,9 @@ def test_datacenter_signature():
     assert list(p)[1:] == ["state", "county", "year", "weather"]
     assert p["year"].default is None and p["weather"].default is None
     assert loads.Datacenter.YEAR == 2018 and loads.Datacenter.LOAD_FACTOR == 1.0
+    # DESIGN.md decision 3d: unlisted data centers
+    assert loads.Datacenter.UNLISTED is True and loads.Datacenter.FLOORAREA_SHARE == 1.0
+    assert params(loads.Datacenter.table)["unlisted"].default is False
     data = loads.Datacenter("CA", "Alameda", year=2025)  # no facility: zero, no weather read
     assert list(data.columns) == loads.Datacenter.COLUMNS and len(data) == 8760 and (data == 0).all().all()
 

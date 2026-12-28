@@ -11,7 +11,7 @@ The training data is the sum of the `EstimatorConfig.sectors` loads for
 the county's `public_services` load except transit and `transportation` is
 the `public_services` electric transit, the same sectors as
 `loads.total.Total` (DESIGN decision 3c), so the default `elec_total_MW`
-training data equals `Total`'s `elec_total_MW`. `public_services` has no
+training data equals `Total`'s `elec_total_MW` less its data centers (below). `public_services` has no
 non-electric load and no end-use breakdown, so it is not added to the other
 enduses, where `transportation` is zero.
 
@@ -24,6 +24,13 @@ weather, and is also returned in the column `elec_datacenter_MW` (or
 `nonelec_datacenter_MW`, zero, for a non-electric `enduse`). To leave data
 centers out, leave `datacenter` out of `EstimatorConfig.sectors`. The holdout
 test does not include it.
+
+The data centers that are not in that inventory are in `commercial` (DESIGN
+decision 3d). They are not trained on either: the load of each target year is
+added to the prediction (or to every sample) when `commercial` is one of the
+sectors. It has no column of its own; use
+`loads.datacenter.Datacenter.table(year=year,unlisted=True)` to get it, and
+`Datacenter.UNLISTED = False` to leave it out.
 
 When `EstimatorConfig.log` is `True`, the fit and predict operations use the
 logarithm of the specified `EstimatorConfig.enduse` field.
@@ -98,14 +105,14 @@ which returns the data frame
     2025-01-01 00:00:00+00:00              48.2         79.7                 0.0            NaN
     2025-01-01 01:00:00+00:00              45.7         80.4                 0.0            NaN
     2025-01-01 02:00:00+00:00              43.9         85.2                 0.0            NaN
-    2025-01-01 03:00:00+00:00              43.9         87.2                 0.0    1759.426695
-    2025-01-01 04:00:00+00:00              44.6         87.1                 0.0    1693.784783
+    2025-01-01 03:00:00+00:00              43.9         87.2                 0.0    1812.297094
+    2025-01-01 04:00:00+00:00              44.6         87.1                 0.0    1746.935166
     ...                                     ...          ...                 ...            ...
-    2025-12-31 19:00:00+00:00              50.9         92.1                 0.0    1939.106300
-    2025-12-31 20:00:00+00:00              51.4         93.8                 0.0    1946.028093
-    2025-12-31 21:00:00+00:00              51.6         95.6                 0.0    1898.594983
-    2025-12-31 22:00:00+00:00              51.1         98.1                 0.0    1801.262508
-    2025-12-31 23:00:00+00:00              50.7         98.3                 0.0    1729.475156
+    2025-12-31 19:00:00+00:00              50.9         92.1                 0.0    1983.280599
+    2025-12-31 20:00:00+00:00              51.4         93.8                 0.0    1990.398377
+    2025-12-31 21:00:00+00:00              51.6         95.6                 0.0    1943.447641
+    2025-12-31 22:00:00+00:00              51.1         98.1                 0.0    1847.063113
+    2025-12-31 23:00:00+00:00              50.7         98.3                 0.0    1777.119680
 
 The following obtains only the residential and commercial building loads
 
@@ -120,14 +127,14 @@ which returns the data frame
     2025-01-01 00:00:00+00:00              48.2         79.7            NaN
     2025-01-01 01:00:00+00:00              45.7         80.4            NaN
     2025-01-01 02:00:00+00:00              43.9         85.2            NaN
-    2025-01-01 03:00:00+00:00              43.9         87.2    1574.469727
-    2025-01-01 04:00:00+00:00              44.6         87.1    1521.664030
+    2025-01-01 03:00:00+00:00              43.9         87.2    1627.343553
+    2025-01-01 04:00:00+00:00              44.6         87.1    1574.822324
     ...                                     ...          ...            ...
-    2025-12-31 19:00:00+00:00              50.9         92.1    1686.959014
-    2025-12-31 20:00:00+00:00              51.4         93.8    1688.544239
-    2025-12-31 21:00:00+00:00              51.6         95.6    1638.946802
-    2025-12-31 22:00:00+00:00              51.1         98.1    1549.712846
-    2025-12-31 23:00:00+00:00              50.7         98.3    1486.355035
+    2025-12-31 19:00:00+00:00              50.9         92.1    1731.104547
+    2025-12-31 20:00:00+00:00              51.4         93.8    1732.898315
+    2025-12-31 21:00:00+00:00              51.6         95.6    1683.788920
+    2025-12-31 22:00:00+00:00              51.1         98.1    1595.498208
+    2025-12-31 23:00:00+00:00              50.7         98.3    1534.006597
 
 The following generates the default 5-week holdout test
 
@@ -139,17 +146,17 @@ which outputs the data frame
 
                                temperature_degF  humidity_pc     actual   prediction status
     timestamp
-    2018-01-28 00:00:00+00:00              50.0         84.3  1464.5203  1475.372126      H
-    2018-01-28 01:00:00+00:00              46.6         91.6  1530.3234  1539.464408      H
-    2018-01-28 02:00:00+00:00              45.5         97.6  1564.3895  1584.100667      H
-    2018-01-28 03:00:00+00:00              44.4        100.0  1528.5057  1581.664103      H
-    2018-01-28 04:00:00+00:00              43.5        100.0  1489.3102  1544.022152      H
+    2018-01-28 00:00:00+00:00              50.0         84.3  1448.6502  1459.035704      H
+    2018-01-28 01:00:00+00:00              46.6         91.6  1514.8129  1523.581610      H
+    2018-01-28 02:00:00+00:00              45.5         97.6  1549.3212  1568.741729      H
+    2018-01-28 03:00:00+00:00              44.4        100.0  1514.2079  1566.953100      H
+    2018-01-28 04:00:00+00:00              43.5        100.0  1475.6738  1530.047760      H
     ...                                     ...          ...        ...          ...    ...
-    2018-12-15 19:00:00+00:00              61.2         65.2  1625.0898  1557.228248      H
-    2018-12-15 20:00:00+00:00              62.8         59.0  1614.9461  1559.955534      H
-    2018-12-15 21:00:00+00:00              63.3         57.4  1562.4686  1561.107745      H
-    2018-12-15 22:00:00+00:00              62.4         59.6  1502.4242  1517.455907      H
-    2018-12-15 23:00:00+00:00              59.7         70.1  1438.0520  1471.084128      H
+    2018-12-15 19:00:00+00:00              61.2         65.2  1605.4138  1538.936184      H
+    2018-12-15 20:00:00+00:00              62.8         59.0  1595.1604  1541.143588      H
+    2018-12-15 21:00:00+00:00              63.3         57.4  1543.0320  1541.824256      H
+    2018-12-15 22:00:00+00:00              62.4         59.6  1483.9009  1498.603585      H
+    2018-12-15 23:00:00+00:00              59.7         70.1  1420.9338  1453.325404      H
 
 The first hours of each prediction are NaN because of the exogenous variable
 lags in `WEATHER_CONFIG`.
@@ -216,6 +223,7 @@ from loads.commercial import Commercial
 from loads.industrial import Industrial
 from loads.agricultural import Agricultural
 from loads.datacenter import Datacenter
+from loads._datacenter_remainder import county_load
 from loads.total import Total
 
 VERBOSE = False
@@ -623,6 +631,11 @@ class Estimator(pd.DataFrame):
                 for column in Y.columns:
                     Y.loc[reference.index,column] = backward(reference[config.enduse])
 
+            # add the unlisted data centers of each year (DESIGN decision 3d)
+            if "commercial" in config.sectors and Datacenter.UNLISTED:
+                load = self._unlisted_datacenters(state,county,years,config.enduse)
+                Y = Y.add(load.reindex(Y.index),axis=0)
+
             # add the data center load of each year (DESIGN decision 21)
             if "datacenter" in config.sectors:
                 load = self._datacenters(state,county,years,config.enduse).reindex(Y.index)
@@ -836,6 +849,21 @@ class Estimator(pd.DataFrame):
         does. Enduses that `loads.datacenter.Datacenter` doesn't have are zero.
         """
         data = pd.concat([Datacenter(state,county,year=year,weather=year) for year in years])
+        return data[enduse] if enduse in data.columns else pd.Series(0.0,index=data.index)
+
+    @classmethod
+    def _unlisted_datacenters(cls,
+        state:str,
+        county:str,
+        years:list[int],
+        enduse:str,
+        ) -> pd.Series:
+        """@private Hourly `enduse` load of the county's unlisted data centers
+
+        The cooling uses the reference weather in 2018, as
+        `loads.total.Total` does, and the NSRDB weather of the other years.
+        """
+        data = pd.concat([county_load(state,county,year) for year in years])
         return data[enduse] if enduse in data.columns else pd.Series(0.0,index=data.index)
 
 if __name__ == '__main__':
