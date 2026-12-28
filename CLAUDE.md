@@ -170,9 +170,11 @@ make docs                           # pdoc → ./docs (creates its own .venv)
   NSRDB on first run and can take many minutes. Weather needs NSRDB
   credentials in `~/.nsrdb/credentials.json` (CI writes it from the
   `NSRDB_CREDENTIALS` secret).
-- CI: `.github/workflows/validate.yaml` (pip install, pylint, pytest on
-  push/PR to `main`); `deploy-pages.yaml` runs `make docs` and publishes
-  `docs/` to GitHub Pages on push to `main`.
+- CI: `.github/workflows/validate.yaml` (pip install, pylint, pytest
+  with coverage on push/PR to `main`); `deploy-pages.yaml` runs after
+  Validation passes on `main`: it runs `make docs`, adds the coverage report
+  as `docs/coverage/` (README badge) and publishes `docs/` to GitHub Pages.
+  Coverage is informational (no threshold).
 
 ## Known rough edges (don't "fix" silently; mention or ask)
 

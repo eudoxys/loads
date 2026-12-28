@@ -43,5 +43,21 @@ markers = [
     "network: downloads NREL, Census, and NSRDB data (slow on an empty cache)",
     ]
 
+# Test coverage (CI runs `pytest --cov`; needs pytest-cov)
+[tool.coverage.run]
+source_pkgs = ["loads"]
+omit = ["*/loads/_test/*"]
+branch = true
+relative_files = true
+
+[tool.coverage.paths]
+# CI installs non-editable: report site-packages files as the source tree
+source = ["loads/","*/site-packages/loads/"]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+precision = 1
+
 [project.scripts]
 loads = "loads.cli:main"

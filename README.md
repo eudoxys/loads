@@ -1,5 +1,6 @@
 [![Validation](https://github.com/eudoxys/loads/actions/workflows/validate.yaml/badge.svg)](https://github.com/eudoxys/loads/actions/workflows/validate.yaml)
 [![Documentation](https://github.com/eudoxys/loads/actions/workflows/deploy-pages.yaml/badge.svg)](https://github.com/eudoxys/loads/actions/workflows/deploy-pages.yaml)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fwww.eudoxys.com%2Floads%2Fcoverage%2Fbadge.json)](https://www.eudoxys.com/loads/coverage/)
 
 Electric loads data accessor and multi-sector load data tool
 
