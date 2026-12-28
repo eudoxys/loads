@@ -1,41 +1,39 @@
-# Simple workflow for deploying static content to GitHub Pages
 name: Documentation
 
 on:
-  # Runs on pushes targeting the default branch
+  # Code, requirements.txt and pyproject.toml changes also trigger Validation,
+  # so their docs are published by the workflow_run below, together with that
+  # commit's coverage report (one deploy per push, docs only for passing code).
+  # Push triggers only for files Validation does not watch.
   push:
     branches: ["main"]
-    # Only rebuild when the documented package or the docs build changes
-    # (pdoc reads loads/__init__.py and the public modules' docstrings)
     paths:
-      - "loads/*.py"
       - "Makefile"
-      - "requirements.txt"
-      - "pyproject.toml"
       - ".github/workflows/deploy-pages.yaml"
-
-  # Allows you to run this workflow manually from the Actions tab
+  # docs (pdoc reads the package docstrings) and coverage after Validation passes on main
+  workflow_run:
+    workflows: ["Validation"]
+    types: [completed]
+    branches: ["main"]
   workflow_dispatch:
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
-# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
 concurrency:
   group: "pages"
   cancel-in-progress: false
 
+# Build and deploy are separate jobs (GitHub's standard Pages layout): the
+# deploy job starts only after the build job has finished, so the github-pages
+# artifact is finalized and listed by the API when deploy-pages looks for it.
+# In a single job, deploy-pages can query the artifact list a fraction of a
+# second after the upload and find none ("No artifacts named github-pages
+# were found"; seen on cache, 2026-12-14).
 jobs:
-  # Single deploy job since we're just deploying
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-24.04 # ubuntu-latest (26.04) has no python 3.12 builds yet
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    permissions:
+      contents: read
+      actions: read # download the coverage report artifact
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -47,13 +45,35 @@ jobs:
           cache-dependency-path: requirements.txt
       - name: Create docs
         run: make docs
+      - name: Add coverage report
+        # coverage-report artifact of the Validation run that triggered this one,
+        # else of the latest successful Validation run on main;
+        # served at /coverage/ (badge.json feeds the README badge)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          run=${RUN_ID:-$(gh run list -R "$GITHUB_REPOSITORY" -w validate.yaml -b main -s success -L 1 --json databaseId -q '.[0].databaseId')}
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n coverage-report -D coverage-report
+          mv coverage-report/htmlcov docs/coverage
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          # Upload entire repository
           path: 'docs'
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5

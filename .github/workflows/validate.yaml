@@ -63,7 +63,7 @@ jobs:
     - name: Install packages
       run: |
         pip install --upgrade pip
-        pip install . pytest pylint
+        pip install . pytest pytest-cov pylint
 
     - name: Analyse code
       run: |
@@ -76,4 +76,30 @@ jobs:
       run: |
         mkdir -p $HOME/.nsrdb
         echo "$NSRDB_CREDENTIALS" > $HOME/.nsrdb/credentials.json
-        pytest --durations=10
+        # coverage settings are in pyproject.toml ([tool.coverage.*]); informational only
+        pytest --durations=10 --cov --cov-report=term --cov-report=xml --cov-report=html
+
+    - name: Coverage summary
+      if: ${{ !cancelled() && hashFiles('.coverage') != '' }}
+      run: |
+        echo "## Test coverage" >> "$GITHUB_STEP_SUMMARY"
+        coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
+        # shields.io endpoint for the README badge (published with the docs);
+        # --precision=0: the shell compares integers only
+        total=$(coverage report --format=total --precision=0)
+        if [ "$total" -ge 90 ]; then color=brightgreen
+        elif [ "$total" -ge 80 ]; then color=green
+        elif [ "$total" -ge 70 ]; then color=yellow
+        else color=red; fi
+        mkdir -p htmlcov
+        printf '{"schemaVersion":1,"label":"coverage","message":"%s%%","color":"%s"}\n' "$total" "$color" > htmlcov/badge.json
+
+    - name: Upload coverage report
+      if: ${{ !cancelled() && hashFiles('.coverage') != '' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: coverage-report
+        path: |
+          coverage.xml
+          htmlcov/
+        retention-days: 90 # the docs site republishes the latest one from main
