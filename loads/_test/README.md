@@ -113,6 +113,17 @@ centers fixed while the whole meets its targets (issue #49).
 
 	pytest test_datacenter.py
 
+Unlisted data center test
+-------------------------
+
+`test_datacenter_remainder.py` checks, offline, the data centers that are not in
+the inventory (#92): the energy balance with the national total in each year, a
+site added to the inventory, `FLOORAREA_SHARE`, the atlas without the listed
+sites, and the load that `Total` and `Estimator` add to commercial, with
+`Datacenter.UNLISTED` on and off. Use the command
+
+	pytest test_datacenter_remainder.py
+
 Housing units test
 ------------------
 

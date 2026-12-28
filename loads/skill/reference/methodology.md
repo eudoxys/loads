@@ -18,6 +18,7 @@ public_services: lighting, water, public buildings, ... ─────► + com
                       Σ sectors (2018)  +  NSRDB 2018 weather  →  Estimator TSGAM fit
                       NSRDB weather for the target period      →  Estimator predict
 datacenters: large facilities of the target year ────────────► + Estimator result
+LBNL national data centers − listed − ComStock offices ──────► + commercial (Total, Estimator result)
 EIA-861M small-scale solar × county share × PVWatts shape  →  DG (dgen; DG.merge adds it)
 one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate (optional)
 ```
@@ -33,7 +34,8 @@ one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate 
    stock floor area to OpenEI floor area, excluding apartments (counted in
    residential) and unmatched floor area. The CBECS 2018 census-region
    electricity of service, other and vacant buildings (not in ComStock;
-   about 118 TWh/yr) is then allocated by unmatched floor area and added
+   about 92 TWh/yr, without the "other" computing that the unlisted data
+   centers replace) is then allocated by unmatched floor area and added
    with the county's ComStock electric shape (`unmatched=False` turns it
    off). Public buildings in that floor area are left to `public_services`.
 3. **Industry and agriculture.** The `industry` package's county
@@ -132,8 +134,8 @@ one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate 
 - Coverage outside years with NSRDB weather; most exercise has been
   2018–2022 in WECC states. Future years need future weather that NSRDB
   does not have.
-- Data centers that are not listed in the `datacenters` inventory (partly in
-  commercial, #92), other NERC "large loads", EV/transportation load
+- Where the data centers that are not in the `datacenters` inventory are: their
+  national energy is spread by commercial floor area (decision 3d). Other NERC "large loads", EV/transportation load
   other than transit,
   behind-the-meter storage.
 - The first lag hours of an estimate.

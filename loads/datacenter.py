@@ -47,7 +47,11 @@ Caveats
   - Only the facilities in the `datacenters` inventory are included: those
     with more than 40 MW of current or planned IT power that Epoch AI tracks,
     or that have public power data for the site. Many large sites have none
-    and are missing, so county loads are lower bounds. The US total is 1,602
+    and are missing here. Their load is estimated as one national remainder,
+    spread over the counties, in the commercial sector of `Total` and
+    `Estimator` (issue #92, DESIGN decision 3d);
+    `Datacenter.table(...,unlisted=True)` returns it. The US total of the
+    listed facilities is 1,602
     MW of IT load in 2018 and 10,817 MW in 2025.
 
   - Some utilities report their data centers as industrial in EIA-861, to
@@ -89,6 +93,20 @@ class Datacenter(pd.DataFrame):
 
     LOAD_FACTOR = 1.0
     """Ratio of the average IT load to the reported IT power (an assumption)"""
+
+    UNLISTED = True
+    """Add the data centers that are not in the inventory to the commercial
+    sector of `loads.total.Total` and `loads.estimator.Estimator`, and take the
+    CBECS "other" computing that they replace out of
+    `loads.commercial.Commercial` (DESIGN decision 3d). `False` turns both
+    off."""
+
+    FLOORAREA_SHARE = 1.0
+    """Fraction (0 to 1) of the energy of the unlisted data centers that is
+    spread over the counties by commercial floor area. The rest is spread by
+    the data center building area in the IM3 Open Source Data Center Atlas
+    (https://github.com/IMMM-SFA/datacenter-atlas), without the listed sites;
+    the atlas is downloaded when the fraction is less than 1."""
 
     COLUMNS = [
         "elec_baseload_MW","elec_cooling_MW","elec_dg_MW","elec_heating_MW",
@@ -158,8 +176,13 @@ class Datacenter(pd.DataFrame):
         state:str=None,
         year:int=None,
         weather:int|str|bool|pd.DataFrame|dict=None,
+        unlisted:bool=False,
         ) -> pd.DataFrame:
         """Average load of every county with a listed data center
+
+        With `unlisted=True`, the average load of the data centers that are
+        not listed, which `Total` and `Estimator` have in their commercial
+        sector (DESIGN decision 3d).
 
         Arguments
         ---------
@@ -168,14 +191,20 @@ class Datacenter(pd.DataFrame):
 
           - `year`: calendar year (default `YEAR`)
 
-          - `weather`: weather of the cooling load (see `Datacenter`)
+          - `weather`: weather of the cooling load (see `Datacenter`; not used
+            with `unlisted=True`)
+
+          - `unlisted`: return the unlisted data centers instead of the listed
+            ones, spread by `FLOORAREA_SHARE` (calculated even when
+            `UNLISTED` is `False`)
 
         Returns
         -------
 
           - `pd.DataFrame`: `elec_baseload_MW`, `elec_cooling_MW` and
             `elec_total_MW` annual averages (MW), indexed by `county` (by
-            `state` and `county` without `state`); empty when there is none
+            `state` and `county` without `state`); empty when there is none.
+            With `unlisted=True`, `elec_total_MW` only
 
         Exceptions
         ----------
@@ -183,6 +212,11 @@ class Datacenter(pd.DataFrame):
           - `ValueError`: invalid `state`, or `year` before
             `datacenters.Datacenters.FIRST_YEAR`
         """
+        if unlisted:
+            from loads._datacenter_remainder import county_table # pylint: disable=import-outside-toplevel
+            if state is not None and state not in States()["ST"].values:
+                raise ValueError(f"{state=} is not valid")
+            return county_table(state,year)
         data = Datacenters(state,year=cls.YEAR if year is None else year,
             load_factor=cls.LOAD_FACTOR,weather=weather)
         return pd.DataFrame(data)[["elec_baseload_MW","elec_cooling_MW","elec_total_MW"]]

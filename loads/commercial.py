@@ -17,17 +17,17 @@ which outputs the following
 
                                elec_baseload_MW  ...  nonelec_total_MW
     timestamp                                    ...
-    2018-01-01 00:00:00+00:00          742.0372  ...          268.0865
-    2018-01-01 01:00:00+00:00          728.5259  ...          303.7559
-    2018-01-01 02:00:00+00:00          676.4737  ...          341.7431
-    2018-01-01 03:00:00+00:00          625.6717  ...          341.9671
-    2018-01-01 04:00:00+00:00          582.1414  ...          313.6436
+    2018-01-01 00:00:00+00:00          723.7681  ...          268.0865
+    2018-01-01 01:00:00+00:00          710.5895  ...          303.7559
+    2018-01-01 02:00:00+00:00          659.8188  ...          341.7431
+    2018-01-01 03:00:00+00:00          610.2676  ...          341.9671
+    2018-01-01 04:00:00+00:00          567.8090  ...          313.6436
     ...                                     ...  ...               ...
-    2018-12-31 19:00:00+00:00          917.3766  ...          428.7999
-    2018-12-31 20:00:00+00:00          922.8676  ...          380.3583
-    2018-12-31 21:00:00+00:00          905.6677  ...          335.5169
-    2018-12-31 22:00:00+00:00          862.4924  ...          295.2137
-    2018-12-31 23:00:00+00:00          786.1129  ...          256.5368
+    2018-12-31 19:00:00+00:00          894.7907  ...          428.7999
+    2018-12-31 20:00:00+00:00          900.1465  ...          380.3583
+    2018-12-31 21:00:00+00:00          883.3700  ...          335.5169
+    2018-12-31 22:00:00+00:00          841.2577  ...          295.2137
+    2018-12-31 23:00:00+00:00          766.7587  ...          256.5368
 
     [8760 rows x 10 columns]
 
@@ -35,9 +35,9 @@ The 2018 electric energy (GWh) of the default frame and of the frame with
 the ComStock PV (`dgen=False`) is
 
     columns          dgen=True  dgen=False
-    elec_total_MW       6118.1      6118.1
+    elec_total_MW       5967.5      5967.5
     elec_dg_MW          -150.1         0.0
-    elec_net_MW         5968.0      6118.1
+    elec_net_MW         5817.4      5967.5
 
 Caveats
 -------
@@ -54,11 +54,11 @@ Caveats
    types in proportion to their Comstock floor areas.
 
 3. The electric load of the non-public buildings in the unmatched floor
-   area (CBECS service, other and vacant buildings, about 118 TWh/yr
+   area (CBECS service, other and vacant buildings, about 92 TWh/yr
    nationally) is added with the county's ComStock shape unless
    `unmatched=False` (see `Commercial.unmatched_energy()` and
    [issue #79](https://github.com/eudoxys/loads/issues/79)). In Alameda
-   County CA it adds 695 GWh/yr (12.8%). The public buildings in that floor
+   County CA it adds 544 GWh/yr (10.0%). The public buildings in that floor
    area (public assembly, public order and safety, religious worship) are
    supplied by the `public_services` package and are not included.
    Non-electric loads of the unmatched floor area are not added.
@@ -80,6 +80,7 @@ import pandas as pd
 from fips import States, Counties, County
 from loads.floorarea import Floorarea
 from loads.comstock import COMstock
+from loads.datacenter import Datacenter
 from loads._sector_dg import replace_dg
 from cache import Cache
 
@@ -185,8 +186,14 @@ class Commercial(pd.DataFrame):
     """CBECS 2018 Table C13 national site electricity (trillion Btu) of the
     activities in `UNMATCHED_BKWH`"""
 
-    _unmatched = None
-    """@private County unmatched energy (MWh/yr) by FIPS code"""
+    OTHER_BKWH = {"total":70,"computing":21,"cooling":8,"ventilation":5}
+    """CBECS 2018 Table E5 electricity of the "other" activity (billion kWh).
+    Its computing, with that end use's part of the cooling and ventilation, is
+    taken out of `other` in `UNMATCHED_BKWH` when
+    `loads.datacenter.Datacenter.UNLISTED` is `True` (DESIGN decision 3d)"""
+
+    _unmatched = {}
+    """@private County unmatched energy (MWh/yr) by FIPS code, by `Datacenter.UNLISTED`"""
 
     _states = None
     """States database"""
@@ -455,13 +462,21 @@ class Commercial(pd.DataFrame):
         the others.
 
         The CBECS 2018 electricity of the service, other and vacant
-        activities in each census region (`UNMATCHED_BKWH`; about 119
-        TWh/yr in total) is allocated to the counties of the region in
+        activities in each census region (`UNMATCHED_BKWH`) is allocated to the counties of the region in
         proportion to their `no_match` floor area. Suppressed regional
         values are filled from the national total
         (`UNMATCHED_NATIONAL_TBTU`) less the published regions, split among
         the suppressed regions by `no_match` floor area. A county with no
         `no_match` floor area gets zero.
+
+        The CBECS "other" activity includes data centers. Its computing, with
+        a proportional part of its cooling and ventilation (`OTHER_BKWH`, 26
+        of 70 TWh/yr), is therefore left out, in the same proportion in every
+        region. `loads.total.Total` and `loads.estimator.Estimator` add the
+        data centers that are not in the inventory instead (DESIGN decision
+        3d); `Commercial` alone does not have them. With
+        `loads.datacenter.Datacenter.UNLISTED = False` the computing is
+        included. The total is then about 119 TWh/yr, otherwise 92.
 
         Caveats
         -------
@@ -472,6 +487,9 @@ class Commercial(pd.DataFrame):
 
           - The CBECS regional values are rounded to the nearest billion
             kWh.
+
+          - The CBECS "other" activity also includes laboratories, so a part
+            of the computing that is left out is not in data centers.
 
         Examples
         --------
@@ -487,7 +505,8 @@ class Commercial(pd.DataFrame):
 
           - https://data.openei.org/submissions/906
         """
-        if cls._unmatched is None:
+        unlisted = Datacenter.UNLISTED
+        if unlisted not in cls._unmatched:
             if cls.CACHEDIR:
                 Cache.CACHEDIR = cls.CACHEDIR
             data = Floorarea()
@@ -503,13 +522,24 @@ class Commercial(pd.DataFrame):
                     rest = max(tbtu / 3.412 - energy.loc[~missing,activity].sum(),0.0)
                     energy.loc[missing,activity] = rest * area[missing] / area[missing].sum()
 
+            # the unlisted data centers replace the "other" computing (decision 3d)
+            if unlisted:
+                energy["other"] *= 1 - cls._computing_fraction()
+
             # allocate regional energy (billion kWh -> MWh) by floor area share
             region_mwh = energy.sum(axis=1) * 1e6
             mwh = data.FLOORAREA / data.REGION.map(area) * data.REGION.map(region_mwh)
-            cls._unmatched = mwh.groupby(data.FIPS).sum()
+            cls._unmatched[unlisted] = mwh.groupby(data.FIPS).sum()
 
         fips = County(ST=state,COUNTY=county).FIPS
-        return float(cls._unmatched.get(fips,0.0))
+        return float(cls._unmatched[unlisted].get(fips,0.0))
+
+    @classmethod
+    def _computing_fraction(cls) -> float:
+        """@private Fraction of the CBECS "other" electricity that is computing and its HVAC"""
+        other = cls.OTHER_BKWH
+        hvac = other["cooling"] + other["ventilation"]
+        return other["computing"] * (1 + hvac / (other["total"] - hvac)) / other["total"]
 
     @staticmethod
     def _add_unmatched(data:pd.DataFrame,mwh:float) -> pd.DataFrame:

@@ -77,7 +77,7 @@ order and nothing else (`schema.TOTAL_COLUMNS`):
 | column | meaning |
 |---|---|
 | `elec_residential_MW` | `Residential(...)["elec_total_MW"]` |
-| `elec_commercial_MW` | `Commercial(...)["elec_total_MW"]` + `public_services` (all but transit) |
+| `elec_commercial_MW` | `Commercial(...)["elec_total_MW"]` + `public_services` (all but transit) + the data centers that are not listed |
 | `elec_industrial_MW` | `Industrial(..., dgen=False)["elec_total_MW"]` |
 | `elec_agricultural_MW` | `Agricultural(..., dgen=False)["elec_total_MW"]` |
 | `elec_transportation_MW` | `public_services` electric transit |

@@ -34,7 +34,8 @@ DESIGN decision 10b; `Industrial`/`Agricultural`, 10d), `industry`
 `Industrial`/`Agricultural`, DESIGN decision 4b) and `public_services`
 (public-service loads that `Total` adds to commercial and transportation,
 DESIGN decision 3c) and `datacenters` (large data centers by county and
-year, the `datacenter` sector, DESIGN decision 21). The TSGAM model comes from `tsgam` (github.com/cvxgrp/tsgam).
+year, the `datacenter` sector, DESIGN decision 21; the cooling of the unlisted
+ones in commercial, decision 3d). The TSGAM model comes from `tsgam` (github.com/cvxgrp/tsgam).
 
 ## Core conventions
 
@@ -223,7 +224,11 @@ make docs                           # pdoc → ./docs (creates its own .venv)
   zero in 2018 (723 MW of IT load in WECC): `Total` adds the column after
   reading the cache, `Estimator`
   adds each target year's load to its prediction, and `loads.calibrate`
-  holds it fixed. The module is `loads.datacenter` (singular), so it doesn't
+  holds it fixed. The unlisted data centers (`loads/_datacenter_remainder.py`,
+  decision 3d) are added the same way, to the commercial sector;
+  `Datacenter.UNLISTED` turns them off and restores the CBECS computing in
+  `Commercial`, always both together. Bump the `Total` cache if that
+  computing changes. The module is `loads.datacenter` (singular), so it doesn't
   shadow the `datacenters` package.
 - `Energy` requires a list/tuple `year` (the cache name uses `min(year)`),
   its cache ignores `counties`, and a failing county appends the previous

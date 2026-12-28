@@ -1,0 +1,247 @@
+atlas_id,type,data_center
+00562775657,building,AWS New Albany
+01020374277,building,AWS New Albany
+01020374278,building,AWS New Albany
+01020374279,building,AWS New Albany
+01252196801,building,AWS New Albany
+01252196802,building,AWS New Albany
+01252196803,building,AWS New Albany
+01252196804,building,AWS New Albany
+01386016627,building,AWS New Albany
+01386016628,building,AWS New Albany
+01386016629,building,AWS New Albany
+01386016630,building,AWS New Albany
+01386016631,building,AWS New Albany
+00460067220,campus,AWS New Albany
+01281982572,campus,AWS New Albany
+01459880367,campus,Amazon Madison Mega Site (Project Rainier)
+00460070144,building,Amazon Morrow County
+00460070145,building,Amazon Morrow County
+00460070147,building,Amazon Morrow County
+00592171280,building,Amazon Morrow County
+00633034071,building,Amazon Morrow County
+00697415321,building,Amazon Morrow County
+00697415323,building,Amazon Morrow County
+00697417726,building,Amazon Morrow County
+00914613836,building,Amazon Morrow County
+00914616809,building,Amazon Morrow County
+00914616810,building,Amazon Morrow County
+01027471509,building,Amazon Morrow County
+01027471510,building,Amazon Morrow County
+01057230915,building,Amazon Morrow County
+01226439731,building,Amazon Morrow County
+01252196816,building,Amazon Morrow County
+01252196817,building,Amazon Morrow County
+01252196818,building,Amazon Morrow County
+01252196819,building,Amazon Morrow County
+01280344154,building,Amazon Morrow County
+01280344155,building,Amazon Morrow County
+01280344156,building,Amazon Morrow County
+01280344157,building,Amazon Morrow County
+01386017490,building,Amazon Morrow County
+01386017491,building,Amazon Morrow County
+01386017492,building,Amazon Morrow County
+01386017493,building,Amazon Morrow County
+01386017494,building,Amazon Morrow County
+00460070143,building,Amazon Umatilla County
+00592257327,building,Amazon Umatilla County
+00697413741,building,Amazon Umatilla County
+00706776322,building,Amazon Umatilla County
+01126159710,building,Amazon Umatilla County
+01126159711,building,Amazon Umatilla County
+01126159714,building,Amazon Umatilla County
+01126159715,building,Amazon Umatilla County
+01252196820,building,Amazon Umatilla County
+01252196821,building,Amazon Umatilla County
+01252196822,building,Amazon Umatilla County
+01252196823,building,Amazon Umatilla County
+01280344149,building,Amazon Umatilla County
+01280344150,building,Amazon Umatilla County
+01280344151,building,Amazon Umatilla County
+01280344153,building,Amazon Umatilla County
+01374895921,building,Amazon Umatilla County
+01374895922,building,Amazon Umatilla County
+01386017495,building,Amazon Umatilla County
+01386017496,building,Amazon Umatilla County
+01386017497,building,Amazon Umatilla County
+01386017498,building,Amazon Umatilla County
+01386017499,building,Amazon Umatilla County
+00014593270,campus,Apple Maiden
+00300974499,building,Apple Mesa
+00567575428,campus,Apple Mesa
+01077131079,building,Colossus 1
+01381264361,building,Colossus 1
+01386926534,building,Colossus 1
+01422191450,campus,CoreWeave Ellendale ND
+00199252950,building,CyrusOne Aurora
+00300959970,building,CyrusOne Chandler
+00781370600,building,CyrusOne Chandler
+00977653854,building,CyrusOne Chandler
+00977653858,building,CyrusOne Chandler
+00977653859,building,CyrusOne Chandler
+01227682824,building,CyrusOne Chandler
+01227684019,building,CyrusOne Chandler
+01227684020,building,CyrusOne Chandler
+00273896096,building,CyrusOne Sterling
+00435324552,building,CyrusOne Sterling
+00435817145,building,CyrusOne Sterling
+00701930919,building,CyrusOne Sterling
+00983627455,building,CyrusOne Sterling
+00990537858,building,CyrusOne Sterling
+00298126010,building,Digital Realty Ashburn (ACC campus)
+00298242335,building,Digital Realty Ashburn (ACC campus)
+00300162674,building,Digital Realty Ashburn (ACC campus)
+00300162675,building,Digital Realty Ashburn (ACC campus)
+00649319778,building,Digital Realty Ashburn (ACC campus)
+00649365764,building,Digital Realty Ashburn (ACC campus)
+00701923204,building,Digital Realty Ashburn (ACC campus)
+00128499684,building,Digital Realty Elk Grove Village
+00713428715,building,Digital Realty Elk Grove Village
+00713433204,building,Digital Realty Elk Grove Village
+00693385812,building,Google Arcola
+01173770902,building,Google Arcola
+00714622339,campus,Google Arcola
+00610827836,building,Google Berkeley County
+01069388067,building,Google Berkeley County
+01069388075,building,Google Berkeley County
+01069388095,building,Google Berkeley County
+01069388141,building,Google Berkeley County
+01069388147,building,Google Berkeley County
+01069388156,building,Google Berkeley County
+01069388186,building,Google Berkeley County
+01069388211,building,Google Berkeley County
+00626226408,campus,Google Berkeley County
+01252196815,building,Google Bristow
+01287260553,building,Google Bristow
+01464257783,building,Google Bristow
+01252196814,building,Google Columbus
+01281982556,campus,Google Columbus
+01073720208,building,Google Council Bluffs (East)
+01073720209,building,Google Council Bluffs (East)
+01073720210,building,Google Council Bluffs (East)
+01073720211,building,Google Council Bluffs (East)
+01073720212,building,Google Council Bluffs (East)
+01073720213,building,Google Council Bluffs (East)
+01073720214,building,Google Council Bluffs (East)
+01073720215,building,Google Council Bluffs (East)
+01073720216,building,Google Council Bluffs (East)
+01073720217,building,Google Council Bluffs (East)
+01073720218,building,Google Council Bluffs (East)
+01073720219,building,Google Council Bluffs (East)
+01073720220,building,Google Council Bluffs (East)
+01073720221,building,Google Council Bluffs (East)
+01287260560,building,Google Council Bluffs (East)
+01287260561,building,Google Council Bluffs (East)
+01252196824,building,Google Lancaster
+00518921099,campus,Google Mesa
+00844386860,building,Google Midlothian
+00844386861,building,Google Midlothian
+01458626323,building,Google Midlothian
+00844391358,building,Google New Albany
+01222007663,building,Google New Albany
+01252196811,building,Google New Albany
+01252196812,building,Google New Albany
+01386016632,building,Google New Albany
+01386016633,building,Google New Albany
+01427613543,building,Google New Albany
+00844391357,campus,Google New Albany
+01422101108,building,Google Omaha
+01422101112,building,Google Omaha
+01422101116,building,Google Omaha
+00844394357,building,Google Papillion
+01237493975,building,Google Papillion
+01237494981,building,Google Papillion
+01312801354,building,Google Papillion
+01426525184,building,Google Red Oak
+00231769626,campus,Google The Dalles
+00700431553,campus,Google The Dalles
+01312295357,campus,Meta Aiken
+00438078069,building,Meta Altoona
+00438078070,building,Meta Altoona
+00556564909,building,Meta Altoona
+00788027103,building,Meta Altoona
+00830931210,building,Meta Altoona
+01253282103,building,Meta Altoona
+01253282104,building,Meta Altoona
+00545730285,campus,Meta Altoona
+01377162298,campus,Meta Bowling Green
+01455907959,campus,Meta Cheyenne
+01312792611,building,Meta DeKalb
+01312792612,building,Meta DeKalb
+01312792613,building,Meta DeKalb
+01019770124,campus,Meta DeKalb
+01024051963,building,Meta Eagle Mountain
+01024051997,building,Meta Eagle Mountain
+01035123473,building,Meta Eagle Mountain
+01035123482,campus,Meta Eagle Mountain
+00460089167,building,Meta Forest City
+00460089168,building,Meta Forest City
+00883809860,building,Meta Forest City
+00883809862,campus,Meta Forest City
+00500820007,building,Meta Fort Worth
+00673145182,building,Meta Fort Worth
+00815057182,building,Meta Fort Worth
+01294595615,building,Meta Gallatin
+01312795639,building,Meta Gallatin
+01312795640,building,Meta Gallatin
+01213758201,campus,Meta Gallatin
+00762116506,building,Meta Henrico
+01030970564,building,Meta Henrico
+01132541700,building,Meta Henrico
+00014997588,campus,Meta Henrico
+01160814413,building,Meta Huntsville
+01160814415,building,Meta Huntsville
+01160814416,building,Meta Huntsville
+00018518989,campus,Meta Huntsville
+01178649864,campus,Meta Kuna
+00626785488,building,Meta Los Lunas
+00756778306,building,Meta Los Lunas
+00777679751,building,Meta Los Lunas
+01191496040,building,Meta Los Lunas
+01340746574,building,Meta Los Lunas
+00578412815,campus,Meta Los Lunas
+00671301768,building,Meta New Albany (original campus)
+00802160675,building,Meta New Albany (original campus)
+01252196813,building,Meta New Albany (original campus)
+01386016634,building,Meta New Albany (original campus)
+01386016635,building,Meta New Albany (original campus)
+00019988712,campus,Meta Prineville
+01333289545,campus,Meta Rosemount
+00844394339,building,Meta Sarpy
+00844394340,building,Meta Sarpy
+01253282100,building,Meta Sarpy
+01253282101,building,Meta Sarpy
+01253282102,building,Meta Sarpy
+00714941629,campus,Meta Sarpy
+00795853621,campus,Meta Sarpy
+01038780426,campus,Meta Sarpy
+01054387471,building,Meta Stanton Springs
+01070895993,building,Meta Stanton Springs
+01070895994,building,Meta Stanton Springs
+01054387470,campus,Meta Stanton Springs
+01386017500,building,Microsoft Cheyenne
+01386017501,building,Microsoft Cheyenne
+00414055237,campus,Microsoft Cheyenne
+00795384117,building,Microsoft Goodyear (PHX-10/11)
+01091128478,building,Microsoft Goodyear (PHX-10/11)
+00675108684,campus,Microsoft Mecklenburg County
+00830885773,building,Microsoft Project Osmium
+00830885774,building,Microsoft Project Osmium
+01075278060,building,Microsoft Project Osmium
+01318322071,building,Microsoft Project Osmium
+01318322073,building,Microsoft Project Osmium
+00830885779,campus,Microsoft Project Osmium
+00364289073,building,Microsoft SAT14
+00364289074,building,Microsoft SAT14
+00364289077,building,Microsoft SAT14
+00708155014,campus,QTS Richmond 1
+00172739950,building,Switch Las Vegas (Core campus)
+00172739953,building,Switch Las Vegas (Core campus)
+00585998677,building,Switch Las Vegas (Core campus)
+00585998678,building,Switch Las Vegas (Core campus)
+00617194689,building,Switch Las Vegas (Core campus)
+00984796364,building,Switch Las Vegas (Core campus)
+01017048670,building,Switch Las Vegas (Core campus)
+01263819877,building,Switch Las Vegas (Core campus)
+01421212901,building,Switch Las Vegas (Core campus)
+01314355599,campus,Switch Las Vegas (Core campus)

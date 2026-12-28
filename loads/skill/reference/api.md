@@ -54,8 +54,11 @@ distributed generation.
 - `{fuel}_datacenter_MW` is `Datacenter(state, county, year=2018)`, zero in
   counties with no listed data center **[tested]**; it is added after the
   cache is read.
+- `elec_commercial_MW` also has the data centers that are not listed
+  (`Datacenter.UNLISTED`, decision 3d) **[tested]**, added after the cache is read.
+  With `UNLISTED = False` the cache is not used.
 - Not calibrated to EIA or any reported total.
-- Cached as `loads/8/{state}/{county}/T_{fuel}_1h_sectors.csv.gz`; built
+- Cached as `loads/9/{state}/{county}/T_{fuel}_1h_sectors.csv.gz`; built
   from the cached `Residential`, `Commercial`, `Industrial` and
   `Agricultural` frames and `public_services` (package data).
 
@@ -89,7 +92,9 @@ adds `Commercial.unmatched_energy(state, county)` (MWh/yr): the CBECS 2018
 electricity of service, other and vacant buildings, which ComStock does
 not model, allocated by the county's unmatched floor area and spread over
 the electric columns with the county's ComStock shape (non-electric
-columns unchanged). `collect` overrides the end-use → category map
+columns unchanged). The computing of the "other" buildings is left out while
+`Datacenter.UNLISTED` is `True` **[tested]**, because `Total` and `Estimator` add the
+unlisted data centers. `collect` overrides the end-use → category map
 (`COLLECT`). There is no year argument.
 
 `elec_total_MW` is gross of on-site PV. Unless `dgen=False` (default
@@ -195,7 +200,7 @@ converted to average MW.
 
 ```python
 Datacenter(state: str, county: str, *, year: int | list[int] = None, weather=None)
-Datacenter.table(state=None, year=None, weather=None)   # annual averages by county
+Datacenter.table(state=None, year=None, weather=None, unlisted=False)   # annual averages by county
 ```
 
 Hourly load of the large data centers of a county (`eudoxys/datacenters`,
@@ -207,6 +212,13 @@ IT load only. Only the facilities listed in `datacenters` (more than 40 MW of
 current or planned IT power), so a lower bound. A county with none operating gives zeros
 and reads no weather **[tested]**. Years after 2025 use the planned power, so
 this, not `Estimator`, gives future data center load.
+
+`table(..., unlisted=True)` gives the average load (`elec_total_MW`) of the data
+centers that are not listed, which `Total` and `Estimator` have in commercial
+(`DESIGN.md` decision 3d; needs the reference weather, network). Class attributes
+**[tested]**: `UNLISTED = True` (`False` leaves them out and restores the CBECS
+computing) and `FLOORAREA_SHARE = 1.0`, the fraction spread by commercial
+floor area; the rest follows the IM3 data center atlas.
 
 ## Units / Floorarea
 
@@ -282,6 +294,8 @@ raises `EstimatorError`.
   sample), and its part of `enduse` is in `elec_datacenter_MW`. Leave it out
   of `sectors` to estimate without data centers; alone it raises
   `EstimatorError`. The holdout test leaves it out.
+- The unlisted data centers of each target year are added the same way when
+  `commercial` is in `sectors`, without a column of their own.
 - `years=[...]` → weather + `{fuel}_datacenter_MW` + `enduse` for those years, predicting every year
   from min to max then dropping the unrequested ones. 2018 rows are the
   actual training data when `keep_actuals`.
