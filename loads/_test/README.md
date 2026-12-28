@@ -101,6 +101,18 @@ https://github.com/eudoxys/wecc) instead of being built.
 
 	pytest test_archive.py
 
+Data center test
+----------------
+
+`test_datacenter.py` checks, offline, `Datacenter` against the inventory of
+the `datacenters` package (with synthetic weather for the cooling), that a
+county without an operating facility reads no weather, that `Total` adds the
+sector to cached files, that `Estimator` adds the load of each year to its
+prediction and samples, and that each calibration method holds the data
+centers fixed while the whole meets its targets (issue #49).
+
+	pytest test_datacenter.py
+
 Housing units test
 ------------------
 

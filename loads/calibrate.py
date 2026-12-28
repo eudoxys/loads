@@ -368,6 +368,7 @@ import numpy as np
 import pandas as pd
 
 from loads._calibrate_error import CalibrationError
+from loads._calibrate_fixed import fixed_load, TOLERANCE
 from loads._calibrate_energy import CalibrateEnergy
 from loads._calibrate_energypeak import CalibrateEnergyPeak
 from loads._calibrate_peaks import CalibratePeaks
@@ -391,12 +392,15 @@ _UNIT = "load"
 """@private Name of the single unit when a standard frame is calibrated"""
 
 _FIXED = {
-    CalibrateEnergy: {"dg"},
-    CalibrateEnergyPeak: {"energy","peak","dg"},
+    CalibrateEnergy: {"dg","fixed"},
+    CalibrateEnergyPeak: {"energy","peak","dg","fixed"},
     CalibratePeaks: {"peak","basis","columns"},
-    CalibrateHourly: {"dg","refresh"},
+    CalibrateHourly: {"dg","fixed","refresh"},
     }
 """@private Keyword arguments the front ends set themselves (not options)"""
+
+_FIXED_COLUMN = "{prefix}_datacenter_MW"
+"""@private Column of a standard frame that `Calibrate` holds fixed (DESIGN decision 21)"""
 
 _PANEL_ONLY = {
     CalibrateEnergyPeak: {"states","regions"},
@@ -418,8 +422,9 @@ class CalibrateConfig:
     Any other combination raises `CalibrationError`, both when the
     configuration is constructed and when it is used.
 
-    Two more data attributes don't choose the method: `dg`, the distributed
-    generation that `CalibrateTotal` and `CalibrateNet` hold fixed, and
+    Three more data attributes don't choose the method: `dg`, the
+    distributed generation, and `fixed`, the part of the load (e.g., data
+    centers), that `CalibrateTotal` and `CalibrateNet` hold fixed, and
     `factors`, which assigns the units of a panel to the columns of
     `demand`; `factors` requires `demand`.
 
@@ -440,7 +445,7 @@ class CalibrateConfig:
     DATA = ("energy","peak","peaks","demand")
     """Names of the data attributes (their combination chooses the method)"""
 
-    INPUTS = ("dg","factors")
+    INPUTS = ("dg","fixed","factors")
     """Names of the data attributes that don't choose the method"""
 
     def __init__(self,
@@ -450,6 +455,7 @@ class CalibrateConfig:
         peaks:pd.DataFrame|None=None,
         demand:pd.Series|pd.DataFrame|None=None,
         dg:pd.DataFrame|None=None,
+        fixed:pd.DataFrame|None=None,
         factors:pd.DataFrame|None=None,
         basis:str|None=None,
         **options,
@@ -490,6 +496,13 @@ class CalibrateConfig:
             and treat the targets as net of it. Any DG series may be given,
             scaled (e.g., `wecc/county_dg_scaled.csv.gz`) or not.
 
+          - `fixed`: load (MW, nonnegative) of the units of a panel that is
+            part of their total load and is not calibrated, e.g., the
+            `loads.datacenter.Datacenter` load of each county (missing
+            columns have none); used by `CalibrateTotal` and `CalibrateNet`
+            only. The targets include it; the rest of the load is
+            calibrated to meet them.
+
           - `factors`: participation factors of the units of a panel in the
             columns of `demand` (see `CalibrateHourly`); requires `demand`
 
@@ -512,6 +525,7 @@ class CalibrateConfig:
         self.peaks = peaks
         self.demand = demand
         self.dg = dg
+        self.fixed = fixed
         self.factors = factors
         self.basis = basis
         method = self.method
@@ -669,6 +683,12 @@ class Calibrate(pd.DataFrame):
     is the gross load minus the magnitude of the DG. `{prefix}_dg_MW` and
     all other columns are unchanged.
 
+    With a `total` or `net` basis, the data center load
+    `{prefix}_datacenter_MW` is also unchanged when the data has it (it is
+    known by facility, so the estimate error is in the rest): the targets
+    include it, and only the rest of the gross load is calibrated and shared
+    among the other columns. Drop the column to calibrate the whole load.
+
     Calibration results are available as attributes:
 
       - `config`: the `CalibrateConfig` used
@@ -728,6 +748,9 @@ class Calibrate(pd.DataFrame):
         if config.dg is not None:
             raise CalibrationError("Calibrate holds the frame's {prefix}_dg_MW column fixed; "
                 "config.dg is for the panels of CalibrateTotal and CalibrateNet")
+        if config.fixed is not None:
+            raise CalibrationError("Calibrate holds the frame's {prefix}_datacenter_MW column fixed; "
+                "config.fixed is for the panels of CalibrateTotal and CalibrateNet")
         if config.factors is not None:
             raise CalibrationError("Calibrate calibrates a single frame; "
                 "config.factors is for the panels of CalibrateTotal and CalibrateNet")
@@ -766,11 +789,17 @@ class Calibrate(pd.DataFrame):
         G = gross.to_frame(_UNIT)
         D = dg.to_frame(_UNIT) if dg is not None else None
 
-        # calibrate the gross load (the DG is fixed)
+        # fixed part of the gross load (data centers, DESIGN decision 21)
+        fixed_col = _FIXED_COLUMN.format(prefix=prefix)
+        if kind == "other" or fixed_col not in data.columns:
+            fixed_col = None
+        F = fixed_load(data[[fixed_col]].set_axis([_UNIT],axis=1) if fixed_col else None,G)
+
+        # calibrate the gross load (the DG and the fixed load are not changed)
         if method is CalibrateEnergy:
             energy = _single(config.energy,"energy")
             energy = energy.to_frame(_UNIT) if isinstance(energy,pd.Series) else {_UNIT:energy}
-            calibration = CalibrateEnergy(G,energy,dg=D,**options)
+            calibration = CalibrateEnergy(G,energy,dg=D,fixed=F,**options)
             calibrated = calibration[_UNIT]
         elif method is CalibrateEnergyPeak:
             targets = {}
@@ -787,6 +816,7 @@ class Calibrate(pd.DataFrame):
                 energy=targets["energy"],
                 peak=targets["peak"],
                 dg=D,
+                fixed=F,
                 states=pd.DataFrame({"energy":[1.0]},index=[_UNIT]),
                 **options,
                 )
@@ -803,27 +833,32 @@ class Calibrate(pd.DataFrame):
                 pd.DataFrame({"demand":[1.0]},index=[_UNIT]),
                 demand.to_frame("demand"),
                 dg=D,
+                fixed=F,
                 **options,
                 )
             calibrated = calibration.gross[_UNIT]
 
         # rebuild the columns from the calibrated gross load
         result = data.copy()
+        rest = gross - F[_UNIT]
+        calibrated_rest = calibrated - F[_UNIT]
+        if (calibrated_rest < -TOLERANCE).any() and fixed_col:
+            raise CalibrationError(f"{fixed_col} is more than the calibrated load")
         if kind == "other":
             result[basis] = calibrated
         else:
             components = [x for x in data.columns if isinstance(x,str)
                 and x.startswith(f"{prefix}_") and x.endswith("_MW")
-                and x not in (total_col,net_col,dg_col)]
+                and x not in (total_col,net_col,dg_col,fixed_col)]
             if components:
                 parts = data[components].astype(float)
                 with np.errstate(divide="ignore",invalid="ignore"):
-                    ratio = calibrated / gross
-                    share = parts.mean() / gross.mean() if gross.mean() != 0 else parts.mean() * 0.0
-                none = (gross == 0).values
+                    ratio = calibrated_rest / rest
+                    share = parts.mean() / rest.mean() if rest.mean() != 0 else parts.mean() * 0.0
+                none = (rest == 0).values
                 scaled = parts.mul(ratio,axis=0)
                 if none.any():
-                    scaled.loc[none] = np.outer(calibrated[none].values,share.values)
+                    scaled.loc[none] = np.outer(calibrated_rest[none].values,share.values)
                 result[components] = scaled
             if total_col in data.columns:
                 result[total_col] = calibrated
@@ -872,7 +907,7 @@ def _panel_units(columns) -> tuple[list[str],list[str]]:
 class _CalibratePanel(pd.DataFrame):
     """@private Common implementation of `CalibrateTotal` and `CalibrateNet`"""
 
-    _metadata = ["config","method","calibration","uncalibrated","dg","total","net","counties","geohashes"]
+    _metadata = ["config","method","calibration","uncalibrated","dg","fixed","total","net","counties","geohashes"]
 
     _NET = False
     """Whether the panel holds net loads (otherwise total loads)"""
@@ -925,22 +960,34 @@ class _CalibratePanel(pd.DataFrame):
                 raise CalibrationError("dg values must all have the same sign")
             D = D.abs()
         gross = X + D if self._NET and D is not None else X
+        F = None if config.fixed is None else fixed_load(config.fixed,gross)
 
-        # calibrate the gross load (the DG is fixed)
+        # calibrate the gross load (the DG and the fixed load are not changed)
         if method is CalibrateEnergy:
-            calibration = CalibrateEnergy(gross,config.energy,dg=D,**options)
+            calibration = CalibrateEnergy(gross,config.energy,dg=D,fixed=F,**options)
             total = pd.DataFrame(calibration)
         elif method is CalibrateEnergyPeak:
             if geohashes and options.get("states") is None:
                 raise CalibrationError("geohash columns have no state; give the states option "
                     "(units x states membership summing to one per unit)")
-            calibration = CalibrateEnergyPeak(gross,energy=config.energy,peak=config.peak,dg=D,**options)
+            calibration = CalibrateEnergyPeak(gross,energy=config.energy,peak=config.peak,dg=D,fixed=F,**options)
             total = pd.DataFrame(calibration)
         elif method is CalibratePeaks:
             units = list(X.columns)
             base = gross - D if D is not None else gross
-            calibration = CalibratePeaks(base,config.peaks,basis=units,columns=units,**options)
-            total = pd.DataFrame(calibration) + (D if D is not None else 0.0)
+            if F is None:
+                calibration = CalibratePeaks(base,config.peaks,basis=units,columns=units,**options)
+                total = pd.DataFrame(calibration) + (D if D is not None else 0.0)
+            else:
+                # map the panel sum, then share the part that is not fixed
+                # among the units in proportion to their load of the hour
+                calibration = CalibratePeaks(base.sum(axis=1).to_frame(_UNIT),config.peaks,
+                    basis=_UNIT,columns=_UNIT,**options)
+                rest = gross - F
+                needed = calibration[_UNIT] - F.sum(axis=1) + (D.sum(axis=1) if D is not None else 0.0)
+                if (needed < -TOLERANCE).any() or (rest.sum(axis=1) <= 0).any():
+                    raise CalibrationError("the fixed load is more than the calibrated load, or the only load")
+                total = rest.mul(needed/rest.sum(axis=1),axis=0) + F
         else:
             demand = config.demand
             factors = config.factors
@@ -956,7 +1003,7 @@ class _CalibratePanel(pd.DataFrame):
                 demand = demand.to_frame("demand")
             elif not isinstance(demand,pd.DataFrame):
                 raise CalibrationError("with factors, demand must be a frame with one column per balancing authority")
-            calibration = CalibrateHourly(gross,factors,demand,dg=D,**options)
+            calibration = CalibrateHourly(gross,factors,demand,dg=D,fixed=F,**options)
             total = pd.DataFrame(calibration.gross)
 
         net = total - D if D is not None else total
@@ -966,6 +1013,7 @@ class _CalibratePanel(pd.DataFrame):
         self.calibration = calibration
         self.uncalibrated = data
         self.dg = D
+        self.fixed = F
         self.total = total
         self.net = net
         self.counties = counties
@@ -999,12 +1047,18 @@ class CalibrateTotal(_CalibratePanel):
     scaled to EIA small-scale solar or not), and its magnitude is used.
     Without `dg`, the targets apply to the total load itself.
 
+    When the configuration has `fixed`, that part of the total load (e.g.,
+    the data centers of each county) is returned unchanged and only the rest
+    is calibrated, so that the whole meets the targets.
+
     Calibration results are available as attributes:
 
       - `config`, `method`, `calibration` (the result of the calibration
         class, with its own attributes), `uncalibrated` (the input panel)
 
       - `dg`: the DG used (MW, nonnegative, as the panel), or `None`
+
+      - `fixed`: the fixed load used (MW, as the panel), or `None`
 
       - `total`: the calibrated total load (the data frame itself)
 
@@ -1101,6 +1155,9 @@ class CalibrateNet(_CalibratePanel):
       - `dg`: the DG used (MW, nonnegative, as the panel), or `None`
 
       - `net`: the calibrated net load (the data frame itself)
+
+      - `fixed`: the fixed part of the total load used (MW), or `None`; it
+        is returned unchanged, as in `CalibrateTotal`
 
       - `total`: the calibrated total load, net plus DG (MW)
 

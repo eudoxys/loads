@@ -35,7 +35,7 @@ NONELEC_ENDUSE_COLUMNS = tuple(f"nonelec_{c}_MW" for c in END_USE_CATEGORIES)
 
 # --- sector sum (`Total`) -----------------------------------------------------
 
-SECTORS = ("residential", "commercial", "industrial", "agricultural", "transportation")
+SECTORS = ("residential", "commercial", "industrial", "agricultural", "transportation", "datacenter")
 
 SECTOR_COLUMNS = tuple(f"elec_{s}_MW" for s in SECTORS)
 
@@ -45,7 +45,8 @@ TOTAL_COLUMNS = SECTOR_COLUMNS + ("elec_total_MW",)
 WEATHER_DRIVEN_SECTORS = ("residential", "commercial")
 """Sectors whose shape follows weather. Industrial and agricultural follow
 NAICS operating schedules (agriculture flat) and transportation is the
-`public_services` electric transit; none responds to weather."""
+`public_services` electric transit; none responds to weather. The cooling
+part of the data center load does, but it is computed, not estimated."""
 
 TRAINING_YEAR = 2018
 """RESstock/COMstock reference year; `Total` reports it and `Estimator`
@@ -53,7 +54,7 @@ trains on it."""
 
 # --- prediction (`Estimator`) ---------------------------------------------------
 
-_ALL = SECTORS  # `Estimator` default, the `Total` sectors (DESIGN decision 3c)
+_ALL = SECTORS  # `Estimator` default, the `Total` sectors (DESIGN decisions 3c, 21)
 
 PREDICTABLE_TARGETS = {
     # column -> (`EstimatorConfig.sectors`, `EstimatorConfig.enduse`)

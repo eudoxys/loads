@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from loads._calibrate_error import CalibrationError
+from loads._calibrate_fixed import fixed_load
 
 _logger = logging.getLogger(__file__)
 
@@ -328,6 +329,7 @@ class CalibrateEnergyPeak(pd.DataFrame):
         energy:dict[str,float]|pd.Series|pd.DataFrame,
         peak:dict[str,float]|pd.Series|pd.DataFrame,
         dg:pd.DataFrame|None=None,
+        fixed:pd.DataFrame|None=None,
         states:pd.DataFrame|dict|None=None,
         regions:pd.DataFrame|dict|None=None,
         energy_weight:float|dict[str,float]=100.0,
@@ -356,6 +358,12 @@ class CalibrateEnergyPeak(pd.DataFrame):
 
           - `dg`: fixed distributed generation $D$ (MW, nonnegative) with the
             same shape as `load` (default none)
+
+          - `fixed`: load (MW, nonnegative) that is part of `load` and is
+            returned unchanged, e.g., data centers; columns a subset of those
+            of `load`. Only the rest of the load is calibrated, and the
+            targets include the fixed load
+            (the unit safeguards and `parameters` refer to the rest)
 
           - `states`: state membership (units x states, fractions summing to
             one per unit); default infers each unit's state from a `"County
@@ -426,6 +434,11 @@ class CalibrateEnergyPeak(pd.DataFrame):
             if (D.values < 0).any():
                 raise CalibrationError("dg must be nonnegative (it is subtracted from load)")
 
+        # a fixed load enters the net load like negative DG: only the rest is shaped
+        F = fixed_load(fixed,X)
+        X = X - F
+        D = D - F
+
         G_state = _state_membership(units) if states is None else _membership(states,units,"state")
         if not np.allclose(G_state.sum(axis=1),1.0):
             raise CalibrationError("state memberships must sum to one for every unit")
@@ -471,7 +484,7 @@ class CalibrateEnergyPeak(pd.DataFrame):
                 _block_targets(peak,block,"peak"),
                 regions,energy_weight,drive,shape_weight,ridge,kappa,eta,search,verbose,tick,
                 )
-            shaped[rows] = result["load"]
+            shaped[rows] = result["load"] + F.values[rows]
             parameters.append(result["parameters"])
             state_rows.append(result["states"])
             region_rows.append(result["regions"])
@@ -488,7 +501,7 @@ class CalibrateEnergyPeak(pd.DataFrame):
         self.constraints = pd.concat(constraint_rows)
         self.summary = pd.DataFrame(summaries).set_index("block")
         self.sweep = pd.concat(sweeps) if sweeps else None
-        self.net = shaped - D
+        self.net = shaped - F - D # D is net of F
 
     @property
     def _constructor(self):
@@ -504,6 +517,8 @@ class CalibrateEnergyPeak(pd.DataFrame):
 
         # exclude identically zero units (they carry no load and no target)
         active = (X_raw.max(axis=0) > 0)
+        if (D_raw[:,~active] < 0).any():
+            raise CalibrationError(f"{block:%Y-%m}: a unit has a fixed load but no other load")
         if not active.any():
             raise CalibrationError(f"{block:%Y-%m}: all units are identically zero")
         active_units = [u for u,x in zip(units,active) if x]

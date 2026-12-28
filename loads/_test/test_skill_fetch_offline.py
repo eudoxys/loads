@@ -42,6 +42,8 @@ class FakeEstimator(pd.DataFrame):
         Y = data[[columns[s] for s in config.sectors]].sum(axis=1) * 1.02
         Y.iloc[:3] = np.nan
         out = data[list(config.weather)].copy()
+        if "datacenter" in config.sectors:  # DESIGN decision 21
+            out["elec_datacenter_MW"] = 0.0
         out[config.enduse] = Y
         if 2018 in years and config.keep_actuals:
             ref = synthetic_total(2018)
@@ -66,7 +68,7 @@ def test_training_is_sector_sum_only():
 def test_series_predict_and_edges():
     p = fetch.series("Alameda CA", 2020)
     assert len(p) == 8784 and p["elec_total_MW"].notna().all()
-    assert list(p.columns) == list(schema.ESTIMATOR_WEATHER) + ["elec_total_MW"]
+    assert list(p.columns) == list(schema.ESTIMATOR_WEATHER) + ["elec_datacenter_MW", "elec_total_MW"]
     assert p.attrs["loadskill"]["edge_hours_filled"] == 3
     assert FakeEstimator.calls[-1]["county_st"] == "Alameda CA"
     assert FakeEstimator.calls[-1]["years"] == [2020]
@@ -110,6 +112,20 @@ def test_county_loads_sectors_sum_and_actuals():
     ref = synthetic_total(2018)
     assert np.allclose(df.loc["2018", "elec_total_MW"], ref["elec_total_MW"])
     assert "hours replaced by 2018 training data" in " ".join(df.attrs["loadskill"]["notes"])
+
+
+def test_county_loads_datacenters_by_year(monkeypatch):
+    # DESIGN decision 21: the data center load of each year, not the 2018 value
+    def datacenter(state, county, *, year, weather):
+        assert weather == year
+        index = pd.date_range(f"{year}-01-01", f"{year}-12-31 23:00", freq="1h", tz="UTC")
+        return pd.DataFrame({"elec_total_MW": 0.0 if year == 2018 else float(year)}, index=index)
+
+    monkeypatch.setattr(loads, "Datacenter", datacenter)
+    df = fetch.county_loads("Alameda CA", [2018, 2020], sectors=True)
+    assert (df.loc["2018", "elec_datacenter_MW"] == 0).all()
+    assert (df.loc["2020", "elec_datacenter_MW"] == 2020.0).all()
+    assert np.allclose(df["elec_total_MW"], df[list(schema.SECTOR_COLUMNS)].sum(axis=1))
 
 
 def test_county_loads_direct():

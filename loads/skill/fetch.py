@@ -159,7 +159,8 @@ def series(
     columns (default `schema.ESTIMATOR_WEATHER`) and `column`;
     `mode="training"` returns `training()`. `column` must be one of
     `schema.PREDICTABLE_TARGETS`, which maps it to the `Estimator`
-    `sectors` and `enduse`. With `keep_actuals` (the `Estimator` default)
+    `sectors` and `enduse`. The total columns include the large data centers
+    of each year, also returned in `elec_datacenter_MW`. With `keep_actuals` (the `Estimator` default)
     2018 hours hold the 2018 sector loads instead of the estimate.
 
     `Estimator` leaves the first `max(-lag)` hours of the first estimated
@@ -225,7 +226,8 @@ def county_loads(
     Returns the estimator weather columns and `elec_total_MW`. With
     `sectors=True`, residential and commercial are estimated from weather
     and industrial, agricultural and transportation are set to their 2018
-    `Total` mean (their hourly operating schedules are not carried over).
+    `Total` mean (their hourly operating schedules are not carried over);
+    data centers are `loads.Datacenter` for each year, not a 2018 value.
 
     `total="direct"` estimates `elec_total_MW` with its own model (all
     sectors, the `Estimator` default); `"sum"` sets it to the sum of the
@@ -268,9 +270,16 @@ def county_loads(
     if sectors:
         for s in schema.SECTORS:
             col = f"elec_{s}_MW"
-            if s not in schema.WEATHER_DRIVEN_SECTORS:
+            if s == "datacenter":  # changes every year (DESIGN decision 21)
+                from loads import Datacenter
+
+                years = sorted({int(y) for y in index.year})
+                load = pd.concat([Datacenter(c.state, c.county, year=y, weather=y) for y in years])
+                out[col] = load["elec_total_MW"].reindex(out.index)
+            elif s not in schema.WEATHER_DRIVEN_SECTORS:
                 out[col] = float(ref[col].mean()) if col in ref.columns else 0.0
         notes.append("industrial/agricultural/transportation set to their 2018 training mean")
+        notes.append("elec_datacenter_MW from loads.Datacenter for each year (large facilities only)")
         if total == "sum":
             out["elec_total_MW"] = out[list(schema.SECTOR_COLUMNS)].sum(axis=1)
 

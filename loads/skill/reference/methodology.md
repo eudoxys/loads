@@ -17,6 +17,7 @@ public_services: lighting, water, public buildings, ... ─────► + com
                       Σ sectors (2018)                         →  Total
                       Σ sectors (2018)  +  NSRDB 2018 weather  →  Estimator TSGAM fit
                       NSRDB weather for the target period      →  Estimator predict
+datacenters: large facilities of the target year ────────────► + Estimator result
 EIA-861M small-scale solar × county share × PVWatts shape  →  DG (dgen; DG.merge adds it)
 one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate (optional)
 ```
@@ -61,7 +62,10 @@ one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate 
 6. **Prediction.** Applying the fitted model to another year's weather
    gives the expected load; `EstimatorConfig.samples` instead draws AR
    sample paths (autocorrelated when `ar` is on), optionally reduced to a
-   percentile per hour, seeded by `random_state`.
+   percentile per hour, seeded by `random_state`. The large data centers
+   operating in each year (`Datacenter`: flat IT load, weather-driven
+   cooling) are then added. They are not trained on, because they follow the
+   build-out of the sites and not the weather.
 7. **Distributed generation.** `dgen.DG` (`eudoxys/dgen`, `loads.DG`)
    allocates the state's EIA-861M small-scale solar of each sector to the
    county by roof area (or housing units and floor area), shapes it with a
@@ -127,7 +131,8 @@ one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate 
 - Coverage outside years with NSRDB weather; most exercise has been
   2018–2022 in WECC states. Future years need future weather that NSRDB
   does not have.
-- Large loads (data centers, NERC "large loads"), EV/transportation load
+- Data centers that are not listed in the `datacenters` inventory (partly in
+  commercial, #92), other NERC "large loads", EV/transportation load
   other than transit,
   behind-the-meter storage.
 - The first lag hours of an estimate.

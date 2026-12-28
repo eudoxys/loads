@@ -29,10 +29,11 @@ def synthetic_total(year: int = 2018, seed: int = 0) -> pd.DataFrame:
             "elec_industrial_MW": 223.618,
             "elec_agricultural_MW": 6.901,
             "elec_transportation_MW": 0.0,
+            "elec_datacenter_MW": 0.0,
         },
         index=idx,
     )
-    sectors = [f"elec_{s}_MW" for s in ("residential", "commercial", "industrial", "agricultural", "transportation")]
+    sectors = [f"elec_{s}_MW" for s in ("residential", "commercial", "industrial", "agricultural", "transportation", "datacenter")]
     df["elec_total_MW"] = df[sectors].sum(axis=1)
     df["elec_net_MW"] = df["elec_total_MW"] - np.abs(df["elec_dg_MW"])
     return df

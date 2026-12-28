@@ -19,6 +19,8 @@
 - [x] Add the `public_services` loads to `Estimator` training, so its
   `elec_total_MW` matches `Total` (DESIGN decision 3c; `loads/estimator.py`)
 
+- [x] Add large data centers (`eudoxys/datacenters`, `loads.datacenter`, #49)
+
 - [x] Collect county-level totals
 
 - [x] Aggregate counties total loads to geographic nodes such as WECC240 busses

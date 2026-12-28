@@ -95,6 +95,8 @@ def test_total_sums_sectors_only(monkeypatch, tmp_path):
     assert list(non.columns) == [c.replace("elec_", "nonelec_") for c in schema.TOTAL_COLUMNS]
     assert np.allclose(non["nonelec_total_MW"], 17.0)  # public_services has no non-electric load
     assert (non["nonelec_transportation_MW"] == 0).all()
+    # DESIGN.md decision 21: data centers are a sector, none listed in Alameda CA
+    assert (out["elec_datacenter_MW"] == 0).all() and (non["nonelec_datacenter_MW"] == 0).all()
     with pytest.raises(ValueError, match="fuel"):
         loads.Total("CA", "Alameda", fuel="gas")
 
@@ -382,13 +384,15 @@ def test_calibrate_signatures():
     assert list(p)[1:] == ["data", "config"]
     p = params(loads.CalibrateConfig.__init__)
     assert [n for n in p if p[n].kind is inspect.Parameter.KEYWORD_ONLY] == \
-        ["energy", "peak", "peaks", "demand", "dg", "factors", "basis"]
+        ["energy", "peak", "peaks", "demand", "dg", "fixed", "factors", "basis"]
     assert p["options"].kind is inspect.Parameter.VAR_KEYWORD
     p = params(loads.CalibrateEnergy.__init__)
     assert list(p)[1:3] == ["load", "energy"] and p["dg"].kind is inspect.Parameter.KEYWORD_ONLY
     p = params(loads.CalibrateHourly.__init__)
     assert list(p)[1:4] == ["load", "factors", "demand"]
-    assert {"dg", "missing", "refresh"} <= set(p)
+    assert {"dg", "fixed", "missing", "refresh"} <= set(p)
+    for cls in (loads.CalibrateEnergy, loads.CalibrateEnergyPeak):
+        assert params(cls.__init__)["fixed"].default is None
     import loads.calibrate as cal
     assert not hasattr(cal, "CalibrateForm930")
 
@@ -526,6 +530,16 @@ def test_estimator_trains_with_public_services(monkeypatch):
     assert transit.index.equals(idx) and np.allclose(transit["elec_total_MW"], 1.0)
     with pytest.raises(est.EstimatorError):
         est.Estimator._load_sectors(["water"], "CA", "Alameda", "elec_total_MW")
+
+
+def test_datacenter_signature():
+    # DESIGN.md decision 21: api.md "Datacenter"
+    p = params(loads.Datacenter.__init__)
+    assert list(p)[1:] == ["state", "county", "year", "weather"]
+    assert p["year"].default is None and p["weather"].default is None
+    assert loads.Datacenter.YEAR == 2018 and loads.Datacenter.LOAD_FACTOR == 1.0
+    data = loads.Datacenter("CA", "Alameda", year=2025)  # no facility: zero, no weather read
+    assert list(data.columns) == loads.Datacenter.COLUMNS and len(data) == 8760 and (data == 0).all().all()
 
 
 def test_estimator_fold_groups():

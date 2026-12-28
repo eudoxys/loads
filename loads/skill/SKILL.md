@@ -265,8 +265,10 @@ These fail silently or late. The full list with source references is in
 - **No growth in predictions.** `Units`/`Floorarea` can extrapolate growth,
   but `Estimator` estimates keep 2020 housing units and 2019 floor area for
   every year. Apply growth separately and state the rate.
-- **Scope.** Large loads (data centers) and EV/transportation load other
-  than transit are not modeled; industrial and agricultural shapes are
+- **Scope.** Data center load covers only the facilities listed in
+  `datacenters` (over 40 MW, from 2018), a lower bound, and some of it is also
+  in the industrial load (#92); other large loads and
+  EV/transportation load other than transit are not modeled; industrial and agricultural shapes are
   assumed operating schedules (agriculture flat) and their county mix is
   the 2014 inventory's. Say so when results feed decisions.
 

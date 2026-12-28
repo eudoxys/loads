@@ -4,7 +4,7 @@ Syntax
 ------
 
     loads {print,plot,viewer,test,help,info} [-h] [-S STATE] [-C COUNTY]
-          [-D {residential,commercial,industrial,agricultural,weather,total}]
+          [-D {residential,commercial,industrial,agricultural,datacenter,weather,total}]
           [-Y YEAR] [-o OUTPUT] [-B BUILDING_TYPE]
           [-f {csv,gzip,zip,xlsx,pie,scatter,plot}] [-p PRECISION] [-w] [-d]
 
@@ -26,7 +26,7 @@ Optional arguments
 
   - `-C|--county COUNTY`: select county
 
-  - `-D|--dataset {residential,commercial,industrial,agricultural,weather,total}`:
+  - `-D|--dataset {residential,commercial,industrial,agricultural,datacenter,weather,total}`:
     select dataset (default `total`)
 
   - `-d|--debug`: enable debug logging and traceback on exceptions
@@ -43,8 +43,9 @@ Optional arguments
 
   - `-w|--warning`: enable warning messages from python
 
-  - `-Y|--year YEAR`: select year (only used by the `weather` dataset; the
-    load datasets return their 2018 reference data)
+  - `-Y|--year YEAR`: select year (used by the `weather`, `industrial`,
+    `agricultural` and `datacenter` datasets; the others return their 2018
+    reference data)
 
 See https://www.eudoxys.com/loads for full documentation.
 
@@ -69,9 +70,9 @@ They are expected to satisfy the following:
 
   1. **Reference-year sector breakdown.** `Total(state,county)` holds one
      row per hour of 2018 indexed by a UTC `timestamp`, with separate columns
-     for residential, commercial, industrial, agricultural and
-     transportation load (`elec_residential_MW`, ...,
-     `elec_transportation_MW`).
+     for residential, commercial, industrial, agricultural, transportation
+     and data center load (`elec_residential_MW`, ...,
+     `elec_datacenter_MW`).
 
   2. **Consistent totals.** `elec_total_MW` is the sum of the sector columns.
      `Total` has no weather, distributed generation or net load columns; add
@@ -82,7 +83,8 @@ They are expected to satisfy the following:
   3. **Estimates for other periods.** `Estimator("County ST",years)` holds
      the weather variables used as inputs and a TSGAM estimate of one load
      column (`EstimatorConfig.enduse`, default `elec_total_MW`) for every
-     hour of the requested years.
+     hour of the requested years. It includes the large data centers
+     operating in each year, also given in `elec_datacenter_MW`.
 
   4. **Weather response.** Estimated load follows the county's outdoor
      temperature and humidity for the requested period. Industrial,
@@ -134,6 +136,14 @@ How the estimate is produced
     and public buildings to the commercial sector and electric transit to
     the transportation sector.
 
+  - Large data center load (`loads.datacenter.Datacenter`) comes from the
+    `datacenters` package (https://www.eudoxys.com/datacenters): facilities
+    with more than 40 MW of current or planned IT power, by county and year,
+    with a flat IT load and weather-dependent cooling. `Total` has its 2018
+    load as a sector, and `Estimator` adds the load of each year to its
+    prediction, because it follows the build-out of the sites and not the
+    weather.
+
   - Transportation other than electric transit is not modeled.
 
   - `loads.estimator.Estimator` trains a time-series model (TSGAM) on the
@@ -175,8 +185,15 @@ What is not promised
   - Results are only available for periods with weather data and have
     mostly been exercised for 2018-2022 in western (WECC) states.
 
-  - Estimates only contain the weather inputs and the one estimated column,
-    not the full sector breakdown.
+  - Estimates only contain the weather inputs, the one estimated column and
+    its data center part, not the full sector breakdown.
+
+  - Data center loads cover only the facilities listed in the `datacenters`
+    inventory, at their reported power, so they are lower bounds by county.
+    Some are also in the industrial load (at least 5.2 TWh in 2018, see
+    `loads.datacenter` and issue #92). Estimates stop at the last year with weather
+    data; use `loads.datacenter.Datacenter` for the planned load of later
+    years.
 
   - The first few hours of an estimate are NaN (see `loads.estimator`).
 
@@ -227,7 +244,7 @@ Load data frames generally contain any of the following, indexed by date/time:
 
 `loads.total.Total` instead reports electric load by sector
 (`elec_residential_MW`, `elec_commercial_MW`, `elec_industrial_MW`,
-`elec_agricultural_MW`, `elec_transportation_MW`) and their sum
+`elec_agricultural_MW`, `elec_transportation_MW`, `elec_datacenter_MW`) and their sum
 `elec_total_MW`.
 
 Not all data frames will contain all these columns.
@@ -399,6 +416,9 @@ flowchart TB
 
   - `loads.comstock`: 2018 commercial building end-use load data
 
+  - `loads.datacenter`: large data center load data from
+    `eudoxys/datacenters`
+
   - `loads.dgen`: legacy county distributed generation; not used by
     `loads` (DESIGN decision 10c). `loads.DG` is `dgen.DG` from
     https://github.com/eudoxys/dgen
@@ -517,6 +537,7 @@ Package information
     - [cache](https://github.com/eudoxys/cache/)
     - [eia](https://github.com/eudoxys/eia/)
     - [fips](https://github.com/eudoxys/fips/)
+    - [datacenters](https://github.com/eudoxys/datacenters/)
     - [dgen](https://github.com/eudoxys/dgen/)
     - [geohash](https://github.com/eudoxys/geohash/)
     - [industry](https://github.com/eudoxys/industry/)
@@ -533,6 +554,7 @@ from loads.cli import main
 from loads.cluster import Cluster
 from loads.commercial import Commercial
 from loads.comstock import COMstock
+from loads.datacenter import Datacenter
 from loads.estimator import Estimator
 from dgen import DG # eudoxys/dgen, not loads.dgen (DESIGN decision 10c)
 from loads.energy import Energy
