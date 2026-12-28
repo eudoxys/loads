@@ -52,7 +52,8 @@ distributed generation.
   CONUS and DC **[tested]**. The `nonelec_` columns don't change
   (`nonelec_transportation_MW` is 0).
 - `{fuel}_datacenter_MW` is `Datacenter(state, county, year=2018)`, zero in
-  every county **[tested]**; it is added after the cache is read.
+  counties with no listed data center **[tested]**; it is added after the
+  cache is read.
 - Not calibrated to EIA or any reported total.
 - Cached as `loads/7/{state}/{county}/T_{fuel}_1h_sectors.csv.gz`; built
   from the cached `Residential`, `Commercial`, `Industrial` and
@@ -195,11 +196,12 @@ Datacenter.table(state=None, year=None, weather=None)   # annual averages by cou
 
 Hourly load of the large data centers of a county (`eudoxys/datacenters`,
 `DESIGN.md` decision 21), in the `Industrial` columns, for each `year`
-(default 2018, when it is zero): flat IT load at reported power
+(default 2018): flat IT load at reported power
 (`LOAD_FACTOR = 1.0`) plus overhead in `elec_baseload_MW`, and cooling from
 the county's NSRDB weather in `elec_cooling_MW`. `weather=False` gives the
-IT load only. Only tracked facilities with more than 75 MW of current or
-planned IT power, so a lower bound. A county with none operating gives zeros
+IT load only. Only the facilities listed in `datacenters` (more than 40 MW of
+current or planned IT power), so a lower bound; some are also in `Industrial`
+(#92). A county with none operating gives zeros
 and reads no weather **[tested]**. Years after 2025 use the planned power, so
 this, not `Estimator`, gives future data center load.
 

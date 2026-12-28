@@ -51,7 +51,7 @@ def test_cooling(monkeypatch):
 
 @pytest.mark.parametrize("state,county,year",[
     ("CA","Alameda",2025), # no facility
-    ("VA","Loudoun",2024), # facility not operating yet
+    ("MS","Madison",2024), # facility not operating yet
     ("VA","Prince William",2015), # before the inventories
     ])
 def test_zero(monkeypatch,state,county,year):
@@ -62,9 +62,11 @@ def test_zero(monkeypatch,state,county,year):
     data = Datacenter(state,county,year=year)
     assert (data == 0).all().all() and len(data) == (8784 if year == 2024 else 8760)
 
-def test_reference_year_has_none():
-    """No county has a data center load in the training year (Total, Estimator training)"""
-    assert (Datacenter.table(year=Total.TRAINING_YEAR,weather=False)["elec_total_MW"] == 0).all()
+def test_reference_year():
+    """The training year has listed data centers, but none in the Alameda CA example"""
+    data = Datacenter.table(year=Total.TRAINING_YEAR,weather=False)["elec_total_MW"]
+    assert data[("OR","Wasco")] > 0 # Google at The Dalles
+    assert ("CA","Alameda") not in data.index
 
 def test_invalid_county():
     """Invalid counties are refused, as by the other sectors"""
@@ -102,7 +104,7 @@ def _january(year):
 
 @pytest.fixture
 def offline(monkeypatch):
-    """Synthetic weather, training data and data centers (none in 2018)"""
+    """Synthetic weather, training data and data centers (synthetic, zero in 2018)"""
     calls = []
     def sectors(cls,sectors,state,county,enduse,public_services=True):
         x = _january(2018)

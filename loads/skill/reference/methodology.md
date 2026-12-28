@@ -64,7 +64,8 @@ one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate 
    sample paths (autocorrelated when `ar` is on), optionally reduced to a
    percentile per hour, seeded by `random_state`. The large data centers
    operating in each year (`Datacenter`: flat IT load, weather-driven
-   cooling) are then added, because the 2018 training data has none.
+   cooling) are then added. They are not trained on, because they follow the
+   build-out of the sites and not the weather.
 7. **Distributed generation.** `dgen.DG` (`eudoxys/dgen`, `loads.DG`)
    allocates the state's EIA-861M small-scale solar of each sector to the
    county by roof area (or housing units and floor area), shapes it with a
@@ -130,8 +131,8 @@ one frame or county panel + energy / peaks / hourly demand + DG  →  Calibrate 
 - Coverage outside years with NSRDB weather; most exercise has been
   2018–2022 in WECC states. Future years need future weather that NSRDB
   does not have.
-- Data centers other than the large AI facilities in the `datacenters`
-  inventory, other NERC "large loads", EV/transportation load
+- Data centers that are not listed in the `datacenters` inventory (partly in
+  commercial, #92), other NERC "large loads", EV/transportation load
   other than transit,
   behind-the-meter storage.
 - The first lag hours of an estimate.

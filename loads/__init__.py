@@ -138,10 +138,11 @@ How the estimate is produced
 
   - Large data center load (`loads.datacenter.Datacenter`) comes from the
     `datacenters` package (https://www.eudoxys.com/datacenters): facilities
-    with more than 75 MW of current or planned IT power, by county and year,
-    with a flat IT load and weather-dependent cooling. `Total` has it as a
-    sector (zero in 2018), and `Estimator` adds the load of each year to its
-    prediction, because there is none in 2018 to train on.
+    with more than 40 MW of current or planned IT power, by county and year,
+    with a flat IT load and weather-dependent cooling. `Total` has its 2018
+    load as a sector, and `Estimator` adds the load of each year to its
+    prediction, because it follows the build-out of the sites and not the
+    weather.
 
   - Transportation other than electric transit is not modeled.
 
@@ -187,9 +188,10 @@ What is not promised
   - Estimates only contain the weather inputs, the one estimated column and
     its data center part, not the full sector breakdown.
 
-  - Data center loads cover only the large AI facilities that the
-    `datacenters` inventory tracks, at their reported power, so they are
-    lower bounds by county. Estimates stop at the last year with weather
+  - Data center loads cover only the facilities listed in the `datacenters`
+    inventory, at their reported power, so they are lower bounds by county.
+    Some are also in the industrial load (at least 5.2 TWh in 2018, see
+    `loads.datacenter` and issue #92). Estimates stop at the last year with weather
     data; use `loads.datacenter.Datacenter` for the planned load of later
     years.
 

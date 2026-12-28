@@ -102,9 +102,8 @@ Caveats
 
   - The `datacenter` dataset prints the hourly county load with `-C`
     (`loads.datacenter.Datacenter`), and otherwise a table of the average
-    load of every county with a tracked data center
-    (`Datacenter.table`). There is no operating data center in the inventory
-    before 2021, so use `-Y`. The cooling load needs NSRDB weather.
+    load of every county with a listed data center (`Datacenter.table`), for
+    2018 unless `-Y` is given. The cooling load needs NSRDB weather.
 
   - The `industrial` and `agricultural` datasets print the hourly county
     load with `-C` (`loads.industrial.Industrial`,

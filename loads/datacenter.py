@@ -1,6 +1,6 @@
 """Data center load data accessor
 
-Provides the hourly load of the large data centers of a county from the
+Provides the hourly load of the listed data centers of a county from the
 `datacenters` package (https://www.eudoxys.com/datacenters), in the columns of
 the other sector classes. `loads.total.Total` and
 `loads.estimator.Estimator` add this load as the `datacenter` sector (DESIGN
@@ -27,7 +27,7 @@ which outputs
 
     172.0
 
-The average load of every county of a state with a tracked data center is
+The average load of every county of a state with a listed data center is
 
     Datacenter.table("VA",2024,weather=False)["elec_total_MW"]
 
@@ -35,26 +35,36 @@ which outputs
 
     county
     Chesterfield       27.0
-    Henrico            94.0
-    Loudoun             0.0
+    Henrico           194.0
+    Loudoun           374.7
+    Mecklenburg       114.0
     Prince William    172.0
     Name: elec_total_MW, dtype: float64
 
 Caveats
 -------
 
-  - Only the facilities in the `datacenters` inventory are included: large
-    AI data centers with more than 75 MW of current or planned IT power.
-    County loads are lower bounds. The inventory has no operating facility in
-    2018-2020 and 48 MW in 2021 and 2022.
+  - Only the facilities in the `datacenters` inventory are included: those
+    with more than 40 MW of current or planned IT power that Epoch AI tracks,
+    or that have public power data for the site. Many large sites have none
+    and are missing, so county loads are lower bounds. The US total is 1,602
+    MW of IT load in 2018 and 10,817 MW in 2025.
+
+  - Some listed data centers are also in `Industrial`, because their utility
+    reports them as industrial in EIA-861, to which that load is scaled (at
+    least 5.2 TWh in 2018, in OR, OK, SC and WY). They are counted twice in
+    `Total` and `Estimator` until issue #92 is resolved.
 
   - Years before `datacenters.Datacenters.FIRST_YEAR` (2018) have zero load.
 
-  - For 2018-2025 the power of December 31 applies to the whole year, so a
-    year of growth has more than its average load, and the load steps on
-    January 1 of each year (UTC).
+  - For 2018-2025 the December 31 power of the Epoch AI facilities applies to
+    the whole year, so a year of growth has more than its average load. The
+    load steps on January 1 of each year (UTC).
 
-  - `LOAD_FACTOR` (1.0) is an assumption: the reported power is a capacity.
+  - `LOAD_FACTOR` (1.0) is an assumption for the facilities whose power is a
+    capacity (Epoch AI and colocation sites). The power of the Google, Meta,
+    Amazon, Microsoft and Apple sites that Epoch AI does not track is an
+    average load, for which 1.0 is right.
 
   - The default weather is the NSRDB weather of the year, which needs an
     NSRDB key (see `eudoxys/weather`). No weather is read for a county with no
@@ -148,7 +158,7 @@ class Datacenter(pd.DataFrame):
         year:int=None,
         weather:int|str|bool|pd.DataFrame|dict=None,
         ) -> pd.DataFrame:
-        """Average load of every county with a tracked data center
+        """Average load of every county with a listed data center
 
         Arguments
         ---------

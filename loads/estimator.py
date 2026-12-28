@@ -16,8 +16,9 @@ non-electric load and no end-use breakdown, so it is not added to the other
 enduses, where `transportation` is zero.
 
 The `datacenter` sector is the county's large data center load
-(`loads.datacenter.Datacenter`, DESIGN decision 21). It is not predicted:
-there is none in 2018 to train on. The load of each target year is added to
+(`loads.datacenter.Datacenter`, DESIGN decision 21). It is not trained on or
+predicted, because it follows the build-out of the sites and not the weather.
+The load of each target year is added to
 the prediction (or to every sample), with cooling that follows that year's
 weather, and is also returned in the column `elec_datacenter_MW` (or
 `nonelec_datacenter_MW`, zero, for a non-electric `enduse`). To leave data

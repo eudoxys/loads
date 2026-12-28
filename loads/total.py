@@ -96,8 +96,10 @@ Caveats
 
   - `elec_datacenter_MW` is the 2018 load of the large data centers in the
     `datacenters` inventory (`loads.datacenter.Datacenter`, DESIGN decision
-    21), which is zero in every county: the inventory has no operating
-    facility before 2021. Smaller data centers and other large loads as
+    21), zero in counties with none listed. In the others, its cooling needs
+    the county's 2018 NSRDB weather. Some of these data centers are also in
+    `elec_industrial_MW`, because their utility reports them as industrial in
+    EIA-861 (issue #92). Unlisted data centers and other large loads as
     defined by NERC are not included as such.
 """
 
@@ -140,7 +142,7 @@ class Total(pd.DataFrame):
       - `elec_transportation_MW`: total transportation loads (the
         `public_services` electric transit)
 
-      - `elec_datacenter_MW`: large data center loads (zero in 2018)
+      - `elec_datacenter_MW`: loads of the listed data centers
 
       - `elec_total_MW`: total loads (sum of the sector loads)
 
