@@ -190,7 +190,7 @@ equal the reduced sales. `public_services` is not changed.
 
 ## Data Centers in Industrial Sales
 
-Issue #92 (DESIGN decision 4e). Some utilities report data centers as
+DESIGN decision 4e. Some utilities report data centers as
 industrial in EIA-861. The `industry` inventory has none (NAICS 518210 is left
 out), so the state scaling spread their energy over factories and farms, and
 `loads.datacenter` counts the same load where it is.
@@ -208,7 +208,7 @@ dominant data center customer, less those of their other customers (5.2 TWh in
 table by utility and year, its EIA-861 source, the method, and the command that
 builds it are in
 [`datacenters/data/README.md`](https://github.com/eudoxys/datacenters/blob/main/datacenters/data/README.md).
-The table was in this package until #94.
+The table was previously in this package.
 
 ### Effect
 
@@ -261,7 +261,7 @@ Alameda CA, 2018 (GWh): industrial 1,348.7 (the flat 2014 energy was
 
 ## Industrial Distributed Generation
 
-Issue #82 (DESIGN decision 10d): `dgen` reports small-scale solar for the
+DESIGN decision 10d: `dgen` reports small-scale solar for the
 residential, commercial, industrial and `other` sectors. `Residential` and
 `Commercial` carry their own sector's DG.
 
@@ -308,7 +308,7 @@ GWh with `Datacenter.UNLISTED = False`, of which 2,487.9 GWh is
 
 ## Large Data Centers
 
-DESIGN decision 21 (issue #49): `loads.datacenter.Datacenter` gives the hourly
+DESIGN decision 21: `loads.datacenter.Datacenter` gives the hourly
 load of the large data centers of a county from
 [`datacenters`](https://www.eudoxys.com/datacenters).
 
@@ -337,7 +337,7 @@ load of the large data centers of a county from
   so targets include it, and only the rest of the load is scaled. Without
   this, the load of a county with a data center would absorb part of the
   error of the estimate, and vice versa.
-- **Counted once (#92).** Data centers that utilities report as industrial are
+- **Counted once.** Data centers that utilities report as industrial are
   taken out of `Industrial` where they could be found (see *Data Centers in
   Industrial Sales*).
 - **Unlisted data centers** are in commercial (see the next section).
@@ -348,7 +348,7 @@ load of the large data centers of a county from
 
 ## Unlisted Data Centers
 
-DESIGN decision 3d (issue #92). `datacenters` lists only large sites with public
+DESIGN decision 3d. `datacenters` lists only large sites with public
 power data. The others are estimated as one national remainder and added to the
 commercial sector of `Total` and `Estimator`. `Commercial` alone doesn't have
 them. For a year `y`, in facility energy (IT, overhead and cooling):
