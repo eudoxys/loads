@@ -1,4 +1,4 @@
-# eudoxys/loads — package design (draft 8)
+# eudoxys/loads — package design (draft 9)
 
 Status: draft, 2026-10-22. Reconstructed from the code on `main` at
 `608b9c4` to record the design for version 1; the decisions below describe
@@ -22,7 +22,8 @@ their numbers are in `loads/README.md`. 2026-12-18: decision 3c edited
 adds decision 21 (large data centers from `eudoxys/datacenters`, #49). Draft 7,
 2026-12-28: adds decision 4e (industrial-billed data centers taken out of the
 EIA industrial sales, #92). Draft 8, 2026-12-28: adds decision 3d (unlisted
-data centers in commercial, #92).
+data centers in commercial, #92). Draft 9, 2026-12-31: adds decision 3e
+(commercial buildings scaled to CBECS 2018 by census division).
 
 ## Purpose
 
@@ -133,7 +134,9 @@ loads/
   floorarea.py       Floorarea(state=None,county=None,year=None,refresh=False)
   # sector models
   residential.py     Residential(state,county,*,collect=None,dgen=None,refresh=False)
-  commercial.py      Commercial(state,county,*,collect=None,unmatched=None,dgen=None,refresh=False)
+  commercial.py      Commercial(state,county,*,collect=None,unmatched=None,dgen=None,cbecs=None,refresh=False)
+  _commercial_cbecs.py factor(state,unlisted), calculate(): CBECS 2018 division factors (private, decision 3e)
+  commercial_cbecs.csv the division factors
   _sector_dg.py      replace_dg(data,state,county,sector,share=1.0): eudoxys/dgen sector DG (private, decisions 10b, 10d)
   industrial.py      Industrial(state,county,*,year=None,dgen=None,refresh=False); Industrial.share(state,county,year)
   agricultural.py    Agricultural(state,county,*,year=None,dgen=None,refresh=False) (NAICS 11)
@@ -214,6 +217,7 @@ not the sector breakdown. `DG.merge` (`dgen.DG.merge`) adds the all-sector
 | residential scale | US Census housing units, 2020-2024 estimates; Connecticut counties from the 2020-2021 estimates, the latest by county instead of planning region (#89) | error if a county has no Census row | — |
 | commercial shape | NREL ComStock 2018 AMY (OEDI S3), by county | — (zero frame if a building type is absent) | — |
 | commercial scale | OpenEI #906 floor area | zero load (logged) | — |
+| commercial, CBECS division scaling (decision 3e) | CBECS 2018 Table C13 electricity by census division; ComStock AMY2018 building metadata; `public_services` public buildings; EIA-861 2018 commercial sales (coverage) | factor 1.0 for a state without a division | division electricity of the modeled buildings equals CBECS less the public buildings and, with unlisted data centers, their computing |
 | commercial, buildings outside ComStock (decision 3b) | CBECS 2018 Tables C15 (region) and C13 (national, for suppressed cells) | flat baseload where the county has no ComStock load | allocated by OpenEI `no_match` floor area |
 | industrial, agricultural electricity (decisions 4b, 4d, 4e) | `eudoxys/industry`: NREL #97 county inventory by NAICS code (2014), Census QPC schedules | — | state totals scaled to EIA-861 industrial retail sales of the year less 0.5 × `public_services` water and wastewater and less the industrial-billed data centers (decision 4e; forced by `industry.Inventory`) |
 | industrial, agricultural non-electric (decision 4c) | NREL #97 (2014) through the deprecated `loads.industry`/`loads.agriculture`; NAICS 11 from the agriculture end-use rows only | — | not checked |
@@ -234,7 +238,8 @@ not the sector breakdown. `DG.merge` (`dgen.DG.merge`) adds the all-sector
 ## Method
 
 1. **Sector loads (2018).** Build each sector frame from its source, scale
-   to the county, add the `public_services` load to commercial and
+   to the county, scale the commercial buildings to CBECS 2018 by census
+   division (decision 3e), add the `public_services` load to commercial and
    transportation (decision 3c), and sum them (`Total`).
 2. **Prediction.** `Estimator` fits TSGAM on the 2018 sector sum and 2018
    weather (log load, yearly/weekly/daily harmonics, temperature and
@@ -277,6 +282,14 @@ timestamp,Apache AZ,Cochise AZ,Coconino AZ,...
 2018-01-01 00:00:00+00:00,123.4279,162.813,174.1101,...
 2018-01-01 01:00:00+00:00,127.7161,176.4158,176.2965,...
 ```
+
+### `loads/wecc/wecc_total_estimate.csv.gz` and `node_estimate_total.csv.gz`
+
+Same layout as `wecc_estimate.csv.gz` and `node_estimate.csv.gz`, but the
+`Estimator` load is not rescaled (uncalibrated gross load, no DG). They are
+built from the current sector loads, with the CBECS scaling of decision 3e;
+the 2018 values equal `Total`. `wecc_estimate.csv.gz` and
+`node_estimate.csv.gz` are from before decisions 3b–3e and 4b–4e.
 
 ### `loads/wecc/node_estimate.csv.gz` and `node_estimate_cf.csv`
 
@@ -375,6 +388,10 @@ they bear on the version 1 contract.
   with large unlisted sites (Loudoun VA) are far too low. `Estimator` needs NSRDB
   weather, so it can't give the planned load of future years; `Datacenter`
   can.
+- **Commercial by state.** One CBECS factor per census division (decision
+  3e) corrects a division, not each state. In 2018, AZ, CA and UT commercial
+  load is within 4% of EIA-861 commercial sales, but NV is 69% above and OR
+  42% below (`loads/README.md`, *Commercial coverage by state*).
 - **Assumptions.** WECC240 snapshot bus loads for node splits;
   transportation other than transit not modeled.
 

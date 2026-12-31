@@ -5,6 +5,103 @@ long for a docstring. The docstrings say what the code does; `DESIGN.md`
 holds the numbered decisions. This file explains why, with the numbers
 that support it. Figures are for 2018 unless stated.
 
+## Data Flow
+
+The diagram shows how the sources become the sector columns of `Total`, the
+`Estimator` prediction and the WECC files. Solid arrows carry load. Dotted
+arrows are adjustments: energy that is taken out of a target so it isn't
+counted twice, or a factor that scales a load.
+
+```mermaid
+flowchart LR
+    subgraph RIN["Residential inputs"]
+        RES[("ResStock 2018")]
+        UNITS[("Census<br/>housing units")]
+    end
+    subgraph CIN["Commercial inputs"]
+        COM[("ComStock 2018")]
+        AREA[("OpenEI floor area")]
+        CBECS[("CBECS 2018")]
+    end
+    subgraph IIN["Industrial inputs"]
+        INV[("NREL #97 inventory<br/>via industry")]
+        E861[("EIA-861<br/>industrial sales")]
+    end
+    subgraph DIN["Data center inputs"]
+        DCS[("datacenters<br/>inventory")]
+        LBNL[("LBNL national<br/>data center energy")]
+    end
+    subgraph OIN["Shared inputs"]
+        PUB[("public_services")]
+        WX[("NSRDB weather")]
+        E861M[("EIA-861M<br/>small-scale solar")]
+        E930[("EIA-930<br/>BA demand")]
+    end
+
+    R["Residential"]
+    C["Commercial"]
+    I["Industrial and<br/>Agricultural"]
+    D["Datacenter<br/>listed sites"]
+    U["unlisted<br/>data centers"]
+    DG["dgen DG"]
+
+    RES --> R
+    UNITS --> R
+    COM --> C
+    AREA --> C
+    CBECS -->|"buildings outside ComStock"| C
+    CBECS -.->|"division factor"| C
+    INV --> I
+    E861 --> I
+    DCS --> D
+    LBNL --> U
+    DCS -.->|"listed sites"| U
+    DCS -.->|"billed as industrial"| I
+    U -.->|"computing"| C
+    PUB -.->|"water billed as industrial"| I
+    PUB -.->|"public buildings"| C
+    E861M --> DG
+
+    T["Total<br/>sector columns"]
+    R --> T
+    C --> T
+    I --> T
+    D --> T
+    U -->|"to commercial"| T
+    PUB -->|"to commercial and<br/>transportation"| T
+
+    EST["Estimator<br/>TSGAM"]
+    T -->|"2018 fit"| EST
+    WX --> EST
+    WX --> D
+    WX --> DG
+    D -->|"each year"| EST
+
+    WTE[("wecc_total_estimate.csv.gz<br/>node_estimate_total.csv.gz")]
+    EST --> WTE
+
+    CAL["Calibrate"]
+    EST --> CAL
+    DG -->|"net load"| CAL
+    E930 --> CAL
+```
+
+- **Commercial** is ComStock scaled by OpenEI floor area, plus the CBECS
+  buildings that ComStock doesn't model. One factor per census division then
+  scales it to CBECS 2018, less the `public_services` public buildings and the
+  computing of the unlisted data centers (*Commercial coverage by state*).
+- **Industrial and agricultural** are the NREL #97 inventory scaled to EIA-861
+  industrial sales, less the water and data centers that utilities bill as
+  industrial (*Water and Wastewater Loads*, *Data Centers in Industrial
+  Sales*).
+- **Unlisted data centers** are the LBNL national energy less the listed
+  sites and the ComStock office server rooms, added to commercial (*Unlisted
+  Data Centers*).
+- **DG** is not in `Total`. The sector frames carry their own sector's DG, and
+  calibration uses net load.
+- `wecc_estimate.csv.gz`, `node_estimate.csv.gz` and the calibrated WECC files
+  are from before several of these steps (see `loads/wecc/README.md`).
+
 ## EIA Data and Customer Classes
 
 `loads` builds load from building stock models, inventories and
