@@ -5,6 +5,97 @@ long for a docstring. The docstrings say what the code does; `DESIGN.md`
 holds the numbered decisions. This file explains why, with the numbers
 that support it. Figures are for 2018 unless stated.
 
+## EIA Data and Customer Classes
+
+`loads` builds load from building stock models, inventories and
+facility lists, not from utility sales. EIA data sets the totals that those
+sources can't give, supplies the rooftop solar that retail sales are net of,
+and provides targets for calibration. Residential and commercial load is
+never scaled to EIA sales.
+
+### Where EIA data is used
+
+| EIA data | Form | Used by | Use |
+|---|---|---|---|
+| Annual retail sales by state, industrial class | EIA-861 | `Industrial`, `Agricultural` (through `industry.Inventory`) | State total of the two sectors, less industrial-billed water and data centers (DESIGN decisions 4b, 4d, 4e) |
+| Annual retail sales by utility | EIA-861 | `datacenters.Datacenters.industrial_MWh` | Data centers that six utilities bill as industrial (decision 4e) |
+| Monthly small-scale solar by state and sector | EIA-861M | `dgen.DG`: `elec_dg_MW` of `Residential`, `Commercial`, `Industrial`, `Agricultural` | Rooftop PV that retail sales are net of (decisions 10b, 10d) |
+| Hourly demand by balancing authority | EIA-930 | `CalibrateHourly`, `CalibratePeaks` (`eia.Form930`, needs an EIA API key) | Hourly and peak targets; net of behind-the-meter generation |
+| Monthly energy, supplied by the caller | EIA-861M or other | `CalibrateEnergy`, `CalibrateEnergyPeak` | Energy targets |
+| 2018 Commercial Buildings Energy Consumption Survey | CBECS | `Commercial` | Buildings that ComStock does not model, and the computing load of unlisted data centers when `Datacenter.UNLISTED` is `False` (decision 3d) |
+
+`loads/wecc/county_mwh.csv` is described as EIA-861M retail sales allocated
+to counties, but it holds model energy (`Energy` sums of `Estimator`). Until
+it is replaced (see [`TODO.md`](../TODO.md)), treat it, `county_cf.csv` and
+`wecc_estimate.csv.gz` as model results, not EIA data.
+
+### Customer classes and model columns
+
+EIA-861 reports retail sales in four customer classes. A comparison of `Total`
+with these sales needs the following mapping. `Total` is gross of rooftop
+solar and has no DG column (decision 20), so the sector frames' `elec_dg_MW`
+is subtracted separately.
+
+| EIA-861 class | `Total` columns | Adjustments |
+|---|---|---|
+| Residential | `elec_residential_MW` | Less the `dgen` residential DG (`Residential(...).elec_net_MW`) |
+| Commercial | `elec_commercial_MW` + `elec_datacenter_MW` | Less the wholesale water conveyance pumping in `elec_commercial_MW`; less `Industrial.WATER_SHARE` × the water supply and wastewater load in `elec_commercial_MW`; less the listed data centers that utilities bill as industrial; less the `dgen` commercial DG |
+| Industrial | `elec_industrial_MW` + `elec_agricultural_MW` | Plus `Industrial.WATER_SHARE` × the water supply and wastewater load; plus the industrial-billed listed data centers; less the `dgen` industrial DG |
+| Transportation | `elec_transportation_MW` | None. This is the `public_services` electric transit load |
+| No retail class | Part of `elec_commercial_MW` | The State Water Project, Central Arizona Project and Colorado River Aqueduct pumping, which is in balancing-authority demand but not in retail sales |
+
+The mapping depends on these assumptions:
+
+- **Agriculture.** EIA has no agricultural class. Utilities report farm and
+  irrigation accounts as commercial or industrial. `Industrial` and
+  `Agricultural` share one state total, the industrial sales, so all
+  agricultural sales are assumed to be in the industrial class. Where a
+  utility bills irrigation as commercial, `Agricultural` takes its energy from
+  the industrial sales: `Industrial` is too low by that energy, and the
+  commercial gap looks larger by the same amount.
+- **Water and wastewater.** `public_services` puts all of this load in
+  commercial. `Industrial.WATER_SHARE` (0.5 by default, an assumption) is
+  the share that utilities bill as industrial (decision 4d and *Water and
+  Wastewater Loads*).
+- **Data centers.** `elec_datacenter_MW` holds every listed site. Only the
+  sites in `datacenters.Datacenters.industrial_MWh` are taken out of the
+  industrial total. The others, and the unlisted data centers in
+  `elec_commercial_MW`, are assumed to be billed as commercial.
+- **Rooftop solar.** `elec_net_MW` = `elec_total_MW` − |`elec_dg_MW`| is
+  comparable with retail sales if all PV generation offsets billed energy, as
+  under net metering. Exports and on-site use are not modeled separately.
+- **Industrial DG.** `Industrial` and `Agricultural` are scaled to retail
+  sales, which are already net of on-site generation, and then the `dgen`
+  industrial DG is subtracted. Their `elec_net_MW` is therefore below the
+  sales by that DG (24.0 GWh in Arizona in 2018).
+
+### Example: Arizona, 2018
+
+All values in GWh. The model values are sums of `Total("AZ",county)` over the
+15 counties with `Datacenter.UNLISTED = False`, and the 2018 `dgen` DG.
+Arizona has 1,951.7 GWh of water supply and wastewater load, 2,500.0 GWh of
+Central Arizona Project pumping and no industrial-billed data centers.
+
+| Class | Model, mapped | Adjustments | Model, comparable | EIA-861 | Ratio |
+|---|---:|---|---:|---:|---:|
+| Residential | 38,271.5 | DG −1,510.7 | 36,760.8 | 34,660.3 | 1.061 |
+| Commercial | 26,937.7 | CAP −2,500.0, water −975.9, DG −730.5 | 22,731.3 | 29,683.6 | 0.766 |
+| Industrial | 13,018.6 | water +975.9, DG −24.0 | 13,970.5 | 13,994.4 | 0.998 |
+| Transportation | 31.8 | | 31.8 | 8.0 | 3.98 |
+| Total | 78,259.7 | | 73,494.4 | 78,346.3 | 0.938 |
+
+- Industrial matches by construction, apart from the industrial DG.
+- Commercial includes the 889.9 GWh of listed data centers in Maricopa. The
+  remaining gap, 7.0 TWh, is not assigned to particular loads. The unlisted
+  data centers (`Datacenter.UNLISTED = True`, the default) are not in this
+  example: they replace the CBECS computing load in `Commercial` and need the
+  NSRDB weather of every listed site.
+- Residential is 6% above the sales after the DG is subtracted.
+- The county distribution is not checked by this comparison. For example,
+  Greenlee and Graham have 468.4 GWh of industrial load, but Morenci Water &
+  Electric sold 2,606.3 GWh to the two mines there. The use of site data
+  for large plants is listed in [`TODO.md`](../TODO.md).
+
 ## Water and Wastewater Loads
 
 ### The problem
@@ -88,19 +179,18 @@ equal the reduced sales. `public_services` is not changed.
   Alameda's industrial electricity from 1,490.1 to 1,348.7 GWh (agricultural
   from 23.4 to 21.1 GWh).
 
-### Remaining work
+### Limits
 
+- `WATER_SHARE` is an assumption, not state data. CA matters most (19% of
+  its industrial sales). Checking the share against state data is listed in
+  [`TODO.md`](../TODO.md).
 - The `industry` catalog scales to the same EIA industrial sales without
-  water rows, so its facility energy has the same inflation
-  (eudoxys/industry#15).
-- Check the share where state data exist: compare `Industrial` +
-  `Agricultural` + `public_services` water with EIA-861 industrial +
-  commercial sales by state. CA matters most (19% of its industrial sales)
-  (#86).
+  water rows, so its facility energy has the same inflation. The correction
+  is listed in [`TODO.md`](../TODO.md).
 
 ## Data Centers in Industrial Sales
 
-Issue #92 (DESIGN decision 4e). Some utilities report data centers as
+DESIGN decision 4e. Some utilities report data centers as
 industrial in EIA-861. The `industry` inventory has none (NAICS 518210 is left
 out), so the state scaling spread their energy over factories and farms, and
 `loads.datacenter` counts the same load where it is.
@@ -118,7 +208,7 @@ dominant data center customer, less those of their other customers (5.2 TWh in
 table by utility and year, its EIA-861 source, the method, and the command that
 builds it are in
 [`datacenters/data/README.md`](https://github.com/eudoxys/datacenters/blob/main/datacenters/data/README.md).
-The table was in this package until #94.
+The table was previously in this package.
 
 ### Effect
 
@@ -171,7 +261,7 @@ Alameda CA, 2018 (GWh): industrial 1,348.7 (the flat 2014 energy was
 
 ## Industrial Distributed Generation
 
-Issue #82 (DESIGN decision 10d): `dgen` reports small-scale solar for the
+DESIGN decision 10d: `dgen` reports small-scale solar for the
 residential, commercial, industrial and `other` sectors. `Residential` and
 `Commercial` carry their own sector's DG.
 
@@ -218,7 +308,7 @@ GWh with `Datacenter.UNLISTED = False`, of which 2,487.9 GWh is
 
 ## Large Data Centers
 
-DESIGN decision 21 (issue #49): `loads.datacenter.Datacenter` gives the hourly
+DESIGN decision 21: `loads.datacenter.Datacenter` gives the hourly
 load of the large data centers of a county from
 [`datacenters`](https://www.eudoxys.com/datacenters).
 
@@ -247,7 +337,7 @@ load of the large data centers of a county from
   so targets include it, and only the rest of the load is scaled. Without
   this, the load of a county with a data center would absorb part of the
   error of the estimate, and vice versa.
-- **Counted once (#92).** Data centers that utilities report as industrial are
+- **Counted once.** Data centers that utilities report as industrial are
   taken out of `Industrial` where they could be found (see *Data Centers in
   Industrial Sales*).
 - **Unlisted data centers** are in commercial (see the next section).
@@ -258,7 +348,7 @@ load of the large data centers of a county from
 
 ## Unlisted Data Centers
 
-DESIGN decision 3d (issue #92). `datacenters` lists only large sites with public
+DESIGN decision 3d. `datacenters` lists only large sites with public
 power data. The others are estimated as one national remainder and added to the
 commercial sector of `Total` and `Estimator`. `Commercial` alone doesn't have
 them. For a year `y`, in facility energy (IT, overhead and cooling):
@@ -376,5 +466,6 @@ License and uses OpenStreetMap data; only its row ids are kept here.
 (`Agriculture`) are deprecated and kept in place. They issue a
 `DeprecationWarning` on construction. Package code uses them only for the
 non-electric columns of `Industrial`/`Agricultural` and for the deprecated
-`Total.INDUSTRY_LOADSHAPE`/`AGRICULTURE_LOADSHAPE`. Removing them (#88) is a
-separate PR, once a non-electric source replaces them (#87).
+`Total.INDUSTRY_LOADSHAPE`/`AGRICULTURE_LOADSHAPE`. They can be removed only
+after a non-electric source replaces them; both steps are listed in
+[`TODO.md`](../TODO.md).
