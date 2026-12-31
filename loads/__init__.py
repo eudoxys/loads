@@ -404,7 +404,7 @@ flowchart TB
     classDef bundled fill:#eceff1,stroke:#607d8b,color:#263238
     classDef output fill:#e8f5e9,stroke:#2e7d32,color:#1b4d20
     classDef note fill:#fffde7,stroke:#c9b458,color:#4a4000
-    class FIPS,GEOJSON,EIA,OEDI_RES,CENSUS,OEDI_COM,OPENEI,NLR97,PUBSVC,WX,WECCGIS,NODES external
+    class FIPS,GEOJSON,EIA,OEDI_RES,CENSUS,OEDI_COM,OPENEI,CBECS,NLR97,PUBSVC,WX,WECCGIS,NODES external
     class DGEN_RAW,DGOUT,MWH_CF,CLUSTERS bundled
     class SUM,EST,CAL,CLI,AGG,EVAL output
     class NOTE note
