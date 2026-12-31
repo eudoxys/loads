@@ -21,7 +21,13 @@ the calibration classes and `CalibrationError` also in `loads.calibrate`
 ## Total
 
 ```python
-Total(state: str, county: str, *, fuel: str = "elec", refresh: bool = False)
+Total(state: str, county: str, *, fuel: str = "elec", refresh: bool = False, sites: bool = True)
+Total.add_site(state: str, county: str, energy_MWh: float, *, sector: str = "industrial",
+               name: str | None = None, replaces: str | float | None = None, shape=None,
+               source: str | None = None) -> None
+Total.remove_sites(state: str | None = None, name: str | None = None) -> None
+Total.sites() -> pd.DataFrame
+Total.read_sites(csvfile: str) -> None
 ```
 
 The 2018 sector loads of a county and their sum, and nothing more
@@ -57,6 +63,25 @@ distributed generation.
 - `elec_commercial_MW` also has the data centers that are not listed
   (`Datacenter.UNLISTED`, decision 3d) **[tested]**, added after the cache is read.
   With `UNLISTED = False` the cache is not used.
+- **Site loads** (`DESIGN.md` decision 22, issue #77) **[tested]**.
+  `Total.add_site(...)` registers one large load of known 2018 energy
+  (MWh), such as a mine. Every later `Total` of that state (electric
+  columns only, unless `sites=False`) then: takes the energy the site
+  replaces out of its county (`replaces`: a NAICS code prefix, whose
+  `industry` inventory energy in the county is removed, industrial and
+  agricultural only; or MWh; default nothing), scales the remaining sector
+  load of every county of the state by one factor
+  `(S − ΣE_site) / (S − ΣR_site)`, and adds the site's hourly load to its
+  county. The state total of the sector does not change. `shape` is flat
+  (default), `"sector"`, 12 monthly weights or an hourly `pd.Series`.
+  `frame.attrs["sites"]` lists the sites applied, with `replaced_MWh`,
+  `factor` and `county_change_MWh`. `Total` raises `ValueError` when the
+  sites of a sector use more than the state total or one replaces more than
+  its county has. The registry is a class attribute: it lasts for the
+  Python session, is not cached, and is not used by `Industrial`,
+  `Agricultural`, `Commercial`, `Estimator` or the WECC files. The first
+  `Total` of a state with sites builds `Total(..., sites=False)` for every
+  county of the state to get the state energy.
 - Not calibrated to EIA or any reported total.
 - Cached as `loads/9/{state}/{county}/T_{fuel}_1h_sectors.csv.gz`; built
   from the cached `Residential`, `Commercial`, `Industrial` and

@@ -26,6 +26,7 @@ flowchart LR
     subgraph IIN["Industrial inputs"]
         INV[("NREL #97 inventory<br/>via industry")]
         E861[("EIA-861<br/>industrial sales")]
+        SITE[("site energy<br/>Total.add_site")]
     end
     subgraph DIN["Data center inputs"]
         DCS[("datacenters<br/>inventory")]
@@ -69,6 +70,7 @@ flowchart LR
     D --> T
     U -->|"to commercial"| T
     PUB -->|"to commercial and<br/>transportation"| T
+    SITE -.->|"replaces inventory share"| T
 
     EST["Estimator<br/>TSGAM"]
     T -->|"2018 fit"| EST
@@ -97,6 +99,9 @@ flowchart LR
 - **Unlisted data centers** are the LBNL national energy less the listed
   sites and the ComStock office server rooms, added to commercial (*Unlisted
   Data Centers*).
+- **Site loads** that the user registers with `Total.add_site()` replace the
+  inventory's share of a large site in its county; the state total does not
+  change (*Site Loads*).
 - **DG** is not in `Total`. The sector frames carry their own sector's DG, and
   calibration uses net load.
 - `wecc_estimate.csv.gz`, `node_estimate.csv.gz` and the calibrated WECC files
@@ -190,8 +195,8 @@ industrial-billed data centers.
 - Residential is 6% above the sales after the DG is subtracted.
 - The county distribution is not checked by this comparison. For example,
   Greenlee and Graham have 468.4 GWh of industrial load, but Morenci Water &
-  Electric sold 2,606.3 GWh to the two mines there. The use of site data
-  for large plants is listed in [`TODO.md`](../TODO.md).
+  Electric sold 2,606.3 GWh to the two mines there. `Total.add_site()`
+  corrects this when the site energy is known (*Site Loads*).
 
 ### Commercial coverage by state
 
@@ -441,6 +446,124 @@ flat 2014 energy of the deprecated `Industry` and `Agriculture`.
 
 Alameda CA, 2018 (GWh): industrial 1,348.7 (the flat 2014 energy was
 1,928.7), agricultural 21.1 (30.2).
+
+## Site Loads
+
+### The problem
+
+The NREL #97 inventory allocates the energy of each NAICS code to counties
+by establishment counts (Census County Business Patterns, 2014). Each
+establishment of a code in a state gets the same energy, so a county with
+one very large plant gets too little and the other counties too much. The
+state total is right, because it is scaled to EIA-861 sales.
+
+Arizona copper mining (NAICS 212234) is the clearest case. Greenlee County
+has the Morenci mine and gets 306.4 GWh of industrial load in 2018. Freeport
+reports 2,391.1 GWh of purchased electricity at Morenci and 215.3 GWh at
+Safford, in Graham County (2022 Climate Report, p. 74). Morenci Water &
+Electric's EIA-861 2018 industrial sales to its two customers are 2,606.3
+GWh, the sum of the two sites. The 2.1 TWh that the inventory doesn't put in
+Greenlee and Graham is in the other counties, about half of it in Maricopa.
+
+### What the code does (DESIGN decision 22)
+
+`Total.add_site()` registers a site of known 2018 electricity. Every later
+`Total` of the site's state then corrects the site's sector column:
+
+1. The energy that the site stands for in its county is taken out of that
+   county, in proportion to its hourly load of the sector. `replaces` gives
+   it as a NAICS code prefix (the county's `industry` inventory energy of the
+   code, industrial and agricultural sites only), as MWh, or not at all
+   (`None`, the default).
+2. The remaining load of the sector in every county of the state is scaled
+   by one factor,
+   $f = (S - \sum_k E_k)/(S - \sum_k R_k)$, where $S$ is the state's energy
+   of the sector, $E_k$ the energy of site $k$ and $R_k$ the energy it
+   replaces.
+3. The site's hourly load is added to its county. The shape is flat by
+   default; `shape="sector"` uses the county's shape of the sector, 12 values
+   give monthly weights (UTC months), and a `pd.Series` gives the hourly load.
+
+The state total of the sector does not change, so it still matches EIA-861
+sales. The result is the same as taking the site energy out of the state's
+sales before the inventory is scaled, which is the rule proposed for a
+site table in `industry`. The correction is applied after the cache is read, like
+the data centers and the CBECS factor, so cached and archived files stay
+valid. Only the electric columns change.
+
+```python
+from loads import Total
+
+source = "Freeport-McMoRan 2022 Climate Report, p. 74"
+Total.add_site("AZ", "Greenlee", 2391111, name="Morenci", replaces="212234", source=source)
+Total.add_site("AZ", "Graham", 215278, name="Safford", replaces="212234", source=source)
+data = Total("AZ", "Greenlee")
+print(data.attrs["sites"])
+```
+
+`Total.sites()` lists the registered sites, `Total.read_sites(csvfile)`
+registers those of a CSV file (columns `state`, `county`, `energy_MWh` and,
+optionally, `sector`, `name`, `source` and `replaces_naics` or
+`replaces_MWh`), `Total.remove_sites()` removes all or some of them, and
+`Total(..., sites=False)` ignores them. `data.attrs["sites"]` records, for
+each site of the state, its energy, the energy it replaces, the factor and
+the change of the county's sector energy.
+
+### Effect
+
+Arizona, 2018, industrial (GWh), with the Morenci and Safford sites above.
+NAICS 212234 is 306.3 GWh in Greenlee and 153.1 GWh in Graham, and both are
+replaced. The factor is 0.811.
+
+| County | Without sites | With sites |
+|---|---:|---:|
+| Greenlee | 306.4 | 2,391.2 |
+| Graham | 162.0 | 222.4 |
+| Maricopa | 6,408.3 | 5,200.1 |
+| Pima | 1,207.6 | 979.9 |
+| Gila | 789.6 | 640.7 |
+| State | 11,846.8 | 11,846.8 |
+
+The state's `elec_total_MW` (86,393.5 GWh) does not change either. The
+other Freeport sites (Bagdad in Yavapai, Sierrita in Pima, the Miami smelter
+in Gila; 1,682.3 GWh in 2018) and the mines of other operators can be
+registered in the same way; they move further energy out of Maricopa.
+
+### Before a site is used
+
+- **Meter boundary.** The energy must be the electricity delivered to the
+  site, at the utility meter. Self-generation, and an operator's "indirect
+  energy", must be checked against the utility's sales where possible, as
+  for Morenci above.
+- **Served load.** A utility that serves a site often has other customers
+  (Morenci Water & Electric also has residential and commercial ones). Only
+  the site's own energy goes in.
+- **Sector.** The site goes in the sector that EIA-861 bills it in, or the
+  state total of the wrong sector is changed.
+- **Location.** The county is the site's, not its utility's: Safford is in
+  Graham, but Morenci Water & Electric's service territory lists only
+  Greenlee.
+- **What it replaces.** A NAICS code replaces all of that code in the
+  county. If other plants of the code are in the county, give `replaces` in
+  MWh instead (the inventory energy per establishment times the
+  establishments the site stands for).
+
+### Limits
+
+- The registry lasts for the Python session and is not cached. It is not a
+  curated table: each user registers the sites they have data for.
+- Only `Total` uses it. `Industrial`, `Agricultural`, `Commercial`,
+  `Estimator`, the `loads.skill` helpers that don't call `Total`, and the
+  WECC files in `loads/wecc/` do not, so their county distribution is still
+  the inventory's.
+- The energy is for 2018, the year of `Total`. There is no year argument.
+- No equipment capacity limit is applied to the site's shape.
+- The first `Total` of a state with sites builds `Total(..., sites=False)`
+  for every county of the state, to get the state energy of the sector; it
+  is kept for the session.
+
+The remaining work (a curated site table, sites in `Estimator` and the WECC
+files, capacity limits) is in [`TODO.md`](../TODO.md).
 
 ## Industrial Distributed Generation
 

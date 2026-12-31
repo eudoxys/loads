@@ -27,10 +27,11 @@ def params(fn):
 def test_total_signature():
     # DESIGN.md decision 20: Total only sums the sectors
     p = params(loads.Total.__init__)
-    assert list(p) == ["self", "state", "county", "fuel", "refresh"]
-    for name in ("fuel", "refresh"):
+    assert list(p) == ["self", "state", "county", "fuel", "refresh", "sites"]
+    for name in ("fuel", "refresh", "sites"):
         assert p[name].kind is inspect.Parameter.KEYWORD_ONLY
     assert p["fuel"].default == "elec" and p["refresh"].default is False
+    assert p["sites"].default is True  # api.md: registered sites (decision 22)
     assert "year" not in p  # footguns.md #1: no year argument
     for gone in ("Y", "X", "dg", "date_range", "samples", "percentile", "holdout"):
         assert gone not in p
@@ -218,6 +219,20 @@ def test_commercial_unmatched_documented():
     out = loads.Commercial._add_unmatched(frame, 48.0)
     assert np.allclose(out["elec_total_MW"], 3.0) and np.allclose(out["elec_net_MW"], 3.0)
     assert np.allclose(out["nonelec_total_MW"], 3.0)
+
+
+def test_total_sites_documented():
+    # api.md: Total.add_site and its registry (DESIGN.md decision 22, issue #77)
+    p = params(loads.Total.add_site)
+    assert list(p) == ["state", "county", "energy_MWh", "sector", "name", "replaces", "shape", "source"]
+    assert p["sector"].default == "industrial"
+    for name in ("replaces", "shape", "name", "source"):
+        assert p[name].default is None
+    for name in ("remove_sites", "sites", "read_sites"):
+        assert callable(getattr(loads.Total, name))
+    loads.Total.remove_sites()
+    assert list(loads.Total.sites().columns) == ["name", "state", "county", "sector",
+                                                 "energy_MWh", "replaces", "source"]
 
 
 def test_commercial_cbecs_documented():

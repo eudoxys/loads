@@ -184,6 +184,17 @@ added to commercial (`Datacenter.UNLISTED`, `Datacenter.FLOORAREA_SHARE`; see
 `Estimator` adds the load of those operating in each year it estimates, and
 `Datacenter("VA","Prince William",year=2024)` gives the load alone.
 
+The `industry` inventory spreads a very large plant over its state by
+establishment count. When the plant's energy is known, register it before
+calling `Total`, for example the Morenci copper mine (2018 purchased
+electricity, Freeport-McMoRan 2022 Climate Report, p. 74):
+
+    Total.add_site("AZ","Greenlee",2391111,name="Morenci",replaces="212234")
+
+Every later `Total` of Arizona then puts the mine in Greenlee County and
+takes the energy from the other counties' industrial load, so the state total
+does not change (see [`loads/README.md`](loads/README.md), *Site Loads*).
+
 ### Industrial and agricultural loads
 
 `Industrial` and `Agricultural` give a county's hourly industrial and

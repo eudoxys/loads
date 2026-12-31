@@ -111,6 +111,60 @@ Caveats
     more. `loads.datacenter.Datacenter.UNLISTED = False` leaves it out, and
     `FLOORAREA_SHARE` changes how it is spread. Other large loads as defined
     by NERC are not included as such.
+
+  - Large single sites, such as mines, are spread over the state by the
+    `industry` inventory's establishment counts unless they are registered
+    with `Total.add_site()` (see *Site Loads*).
+
+Site Loads
+----------
+
+The `industry` inventory allocates the energy of each NAICS code to counties
+by establishment counts, so a county with one very large plant gets too
+little and the other counties of the state too much. When the energy of such
+a site is known, `Total.add_site()` registers it, and every later `Total` of
+that state is corrected (DESIGN decision 22):
+
+  - the energy that the site stands for in its county's inventory
+    (`replaces`, a NAICS code or MWh) is taken out of that county;
+
+  - the remaining load of the sector in every county of the state is scaled
+    by one factor, so that it and the site energy add up to the state total;
+
+  - the site's county gets the site's hourly load in the site's sector
+    column.
+
+Thus the other counties give up the site energy that the inventory did not
+already put in the site's county. The state total of each sector does not
+change, so it still matches EIA-861 sales. For example, the Morenci mine used 2,391.1 GWh of purchased
+electricity in 2018 (Freeport-McMoRan, 2022 Climate Report, p. 74):
+
+    from loads import Total
+    Total.add_site("AZ","Greenlee",2391111,name="Morenci",replaces="212234",
+        source="Freeport-McMoRan 2022 Climate Report, p. 74")
+    Total.add_site("AZ","Graham",215278,name="Safford",replaces="212234",
+        source="Freeport-McMoRan 2022 Climate Report, p. 74")
+    print(round(Total("AZ","Greenlee")["elec_industrial_MW"].sum()/1000,1))
+
+which outputs
+
+    2391.2
+
+instead of 306.4 GWh, nearly all of it NAICS 212234, which the site
+replaces. The remaining industrial load of the state is scaled by 0.811, so
+Maricopa's falls from 6,408.3 to 5,200.1 GWh. The state's industrial total
+stays 11,846.8 GWh. `Total.sites()` lists the registered sites,
+`Total.read_sites()` registers the sites of a CSV file,
+`Total.remove_sites()` removes them and `Total(...,sites=False)` gives the
+load without them. `frame.attrs["sites"]` records the sites applied to a
+frame and the change of the county's sector energy.
+
+Sites change `Total` only. `Industrial`, `Agricultural`, `Commercial`,
+`Estimator` and the WECC files in `loads/wecc/` do not use them, and the
+registry lasts for the Python session (it is not cached). Before a site is
+used, check that its energy is the electricity delivered to the site at the
+utility meter, that the utility's other customers are not in it, and that it
+is billed in the sector given (see `loads/README.md`, *Site Loads*).
 """
 
 import logging
@@ -128,6 +182,8 @@ from loads.agricultural import Agricultural
 from loads.datacenter import Datacenter
 from loads._datacenter_remainder import county_load
 from loads import _commercial_cbecs
+from loads import _sites
+from loads._industry_load import electric_load
 from loads.industry import Industry
 from loads.agriculture import Agriculture
 
@@ -193,12 +249,19 @@ class Total(pd.DataFrame):
     }
     """Electric columns and their descriptions"""
 
+    _SITES = []
+    """@private Registered sites (`add_site()`)"""
+
+    _ENERGY = {}
+    """@private Annual sector energy of the counties of a state, without sites"""
+
     def __init__(self,
         state:str,
         county:str,
         *,
         fuel:str="elec",
         refresh:bool=False,
+        sites:bool=True,
         ):
         """Total load class constructor
 
@@ -213,11 +276,14 @@ class Total(pd.DataFrame):
 
           - `refresh`: refresh cache data
 
+          - `sites`: apply the sites registered with `add_site()` (electric
+            columns only; default `True`)
+
         Returns
         -------
 
         The data frame is indexed by a UTC `timestamp` in 2018. See `Total`
-        for the columns.
+        for the columns. `attrs["sites"]` lists the sites applied.
         """
         if fuel not in self.FUELS:
             raise ValueError(f"{fuel=} must be one of {self.FUELS}")
@@ -285,7 +351,128 @@ class Total(pd.DataFrame):
             data["elec_commercial_MW"] += load
             data["elec_total_MW"] += load
 
+        # registered sites move sector energy between the counties of the
+        # state (DESIGN decision 22)
+        records = []
+        if fuel == "elec" and sites and any(x["state"] == state for x in self._SITES):
+            data,records = _sites.apply(data,state,county,self._SITES,
+                self._state_energy,self._naics_energy)
+
         super().__init__(data.rename_axis("timestamp"))
+        self.attrs["sites"] = records
+
+    @classmethod
+    def add_site(cls,
+        state:str,
+        county:str,
+        energy_MWh:float,
+        *,
+        sector:str="industrial",
+        name:str|None=None,
+        replaces:str|float|None=None,
+        shape=None,
+        source:str|None=None,
+        ) -> None:
+        """Register the load of a site for every later `Total` of its state
+
+        Arguments
+        ---------
+
+          - `state`: state of the site
+
+          - `county`: county of the site (the site's own location, not its
+            utility's)
+
+          - `energy_MWh`: 2018 electricity of the site (MWh)
+
+          - `sector`: sector column of the site, `"industrial"` (default),
+            `"agricultural"`, `"commercial"`, `"residential"` or
+            `"transportation"`
+
+          - `name`: site name (default `"{county} {state} {sector} site"`)
+
+          - `replaces`: energy that the site stands for in its county's
+            sector load: a NAICS code (prefix; industrial and agricultural
+            only), whose inventory energy in the county is taken out, a
+            number of MWh, or `None` (default, nothing)
+
+          - `shape`: hourly shape, `None` or `"flat"` (default), `"sector"`
+            (the county's load of the sector), 12 monthly energy weights
+            (UTC months) or an hourly `pd.Series` (MW, scaled to
+            `energy_MWh`)
+
+          - `source`: citation of the energy
+
+        Description
+        -----------
+
+        The energy that the site replaces is taken out of its county, the
+        remaining sector load of every county of the state is scaled so that
+        it and the site energy add up to the state total, and the site's
+        load is added to its county. The state total of the sector does not
+        change. A `ValueError` is raised by `Total` when the sites of a
+        sector use more than the state total, or a site replaces more than
+        its county has. A name that is already registered is
+        replaced. See *Site Loads* in the module documentation.
+        """
+        _sites.check(state,county,energy_MWh,sector,replaces,shape)
+        name = name or f"{county} {state} {sector} site"
+        cls.remove_sites(name=name)
+        cls._SITES.append({"name":name,"state":state,"county":county,"sector":sector,
+            "energy_MWh":float(energy_MWh),"replaces":replaces,"shape":shape,"source":source})
+        _logger.debug(f"site {name!r} added: {county} {state} {sector} {energy_MWh:.0f} MWh")
+
+    @classmethod
+    def remove_sites(cls,state:str|None=None,name:str|None=None) -> None:
+        """Remove registered sites: all of them, those of `state` or the one named `name`"""
+        cls._SITES[:] = [x for x in cls._SITES
+            if not ((state is None or x["state"] == state) and (name is None or x["name"] == name))]
+
+    @classmethod
+    def sites(cls) -> pd.DataFrame:
+        """Table of the registered sites (one row each, without their shapes)"""
+        return pd.DataFrame([{x:y[x] for x in _sites.COLUMNS} for y in cls._SITES],
+            columns=_sites.COLUMNS)
+
+    @classmethod
+    def read_sites(cls,csvfile:str) -> None:
+        """Register the sites of a CSV file
+
+        The file has the columns `state`, `county` and `energy_MWh`, and may
+        have `sector`, `name`, `source` and either `replaces_naics` (a NAICS
+        code) or `replaces_MWh`. Shapes are flat.
+        """
+        table = pd.read_csv(csvfile,dtype={"replaces_naics":str})
+        for row in table.to_dict("records"):
+            kwargs = {x:row[x] for x in ["sector","name","source"]
+                if isinstance(row.get(x),str)}
+            replaces = None
+            if isinstance(row.get("replaces_naics"),str):
+                replaces = row["replaces_naics"]
+            elif pd.notna(row.get("replaces_MWh",float("nan"))):
+                replaces = float(row["replaces_MWh"])
+            cls.add_site(row["state"],row["county"],float(row["energy_MWh"]),
+                replaces=replaces,**kwargs)
+
+    @classmethod
+    def _state_energy(cls,state:str,sector:str) -> pd.Series:
+        """@private 2018 energy (MWh) of a sector in every county of a state, without sites"""
+        key = (state,sector,Commercial.CBECS,Datacenter.UNLISTED,
+            repr(cls.INDUSTRY_LOADSHAPE),repr(cls.AGRICULTURE_LOADSHAPE),
+            repr(Industrial.WATER_SHARE),Industrial.DATACENTERS,
+            repr(Agricultural.WATER_SHARE),Agricultural.DATACENTERS)
+        if key not in cls._ENERGY:
+            cls._ENERGY[key] = pd.Series({county:cls(state,county,sites=False)[f"elec_{sector}_MW"].sum()
+                for county in _sites.counties(state)},dtype=float)
+        return cls._ENERGY[key]
+
+    @classmethod
+    def _naics_energy(cls,state:str,county:str,sector:str) -> pd.Series:
+        """@private 2018 inventory energy (MWh) of a county by NAICS code"""
+        source = Agricultural if sector == "agricultural" else Industrial
+        _,rows = electric_load(state,county,cls.TRAINING_YEAR,source.AGRICULTURAL,
+            share=source.WATER_SHARE,datacenters=source.DATACENTERS)
+        return rows
 
     @classmethod
     def _sum_sectors(cls,
