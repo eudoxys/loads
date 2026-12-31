@@ -17,17 +17,17 @@ which outputs the following
 
                                elec_baseload_MW  ...  nonelec_total_MW
     timestamp                                    ...
-    2018-01-01 00:00:00+00:00          723.7681  ...          268.0865
-    2018-01-01 01:00:00+00:00          710.5895  ...          303.7559
-    2018-01-01 02:00:00+00:00          659.8188  ...          341.7431
-    2018-01-01 03:00:00+00:00          610.2676  ...          341.9671
-    2018-01-01 04:00:00+00:00          567.8090  ...          313.6436
+    2018-01-01 00:00:00+00:00          505.9863  ...          268.0865
+    2018-01-01 01:00:00+00:00          496.7731  ...          303.7559
+    2018-01-01 02:00:00+00:00          461.2793  ...          341.7431
+    2018-01-01 03:00:00+00:00          426.6381  ...          341.9671
+    2018-01-01 04:00:00+00:00          396.9553  ...          313.6436
     ...                                     ...  ...               ...
-    2018-12-31 19:00:00+00:00          894.7907  ...          428.7999
-    2018-12-31 20:00:00+00:00          900.1465  ...          380.3583
-    2018-12-31 21:00:00+00:00          883.3700  ...          335.5169
-    2018-12-31 22:00:00+00:00          841.2577  ...          295.2137
-    2018-12-31 23:00:00+00:00          766.7587  ...          256.5368
+    2018-12-31 19:00:00+00:00          625.5482  ...          428.7999
+    2018-12-31 20:00:00+00:00          629.2924  ...          380.3583
+    2018-12-31 21:00:00+00:00          617.5640  ...          335.5169
+    2018-12-31 22:00:00+00:00          588.1233  ...          295.2137
+    2018-12-31 23:00:00+00:00          536.0410  ...          256.5368
 
     [8760 rows x 10 columns]
 
@@ -35,9 +35,11 @@ The 2018 electric energy (GWh) of the default frame and of the frame with
 the ComStock PV (`dgen=False`) is
 
     columns          dgen=True  dgen=False
-    elec_total_MW       5967.5      5967.5
+    elec_total_MW       4171.9      4171.9
     elec_dg_MW          -150.1         0.0
-    elec_net_MW         5817.4      5967.5
+    elec_net_MW         4021.8      4171.9
+
+Without the CBECS scaling (`cbecs=False`), `elec_total_MW` is 5967.5 GWh.
 
 Caveats
 -------
@@ -70,6 +72,17 @@ Caveats
    instead (see [issue #76](https://github.com/eudoxys/loads/issues/76)),
    so `elec_net_MW` is comparable with EIA commercial retail sales.
    `elec_total_MW` stays gross. Behind-the-meter exports are not modeled.
+
+5. Unless `cbecs=False`, the electric load is multiplied by one factor for
+   the county's census division, so that the commercial buildings of the
+   division use the CBECS 2018 electricity, less the public buildings that
+   `public_services` adds and, while `Datacenter.UNLISTED` is `True`, the
+   computing that the unlisted data centers replace (DESIGN decision 3e,
+   `loads._commercial_cbecs`). The factors range from 0.70 (Pacific) to
+   1.58 (West North Central); Alameda County CA uses 0.699. One factor
+   corrects the division as a whole: states of a division that differ from
+   it in the same direction keep that difference. The hourly shape and the
+   non-electric load are not changed.
 """
 
 import logging
@@ -82,6 +95,7 @@ from loads.floorarea import Floorarea
 from loads.comstock import COMstock
 from loads.datacenter import Datacenter
 from loads._sector_dg import replace_dg
+from loads import _commercial_cbecs
 from cache import Cache
 
 _logger = logging.getLogger(__file__)
@@ -162,6 +176,9 @@ class Commercial(pd.DataFrame):
     DGEN = True
     """Default of the `dgen` argument"""
 
+    CBECS = True
+    """Default of the `cbecs` argument"""
+
     CENSUS_REGIONS = {
         **{x:"Northeast" for x in ["CT","ME","MA","NH","RI","VT","NJ","NY","PA"]},
         **{x:"Midwest" for x in ["IL","IN","MI","OH","WI","IA","KS","MN","MO","NE","ND","SD"]},
@@ -209,6 +226,7 @@ class Commercial(pd.DataFrame):
         collect:dict[str,list[str]]=None,
         unmatched:bool=None,
         dgen:bool=None,
+        cbecs:bool=None,
         refresh:bool=False,
         ):
         """Construct building types data frame
@@ -229,6 +247,12 @@ class Commercial(pd.DataFrame):
           - `dgen`: replace the COMstock PV in `elec_dg_MW` with the
             county's 2018 commercial DG from the `dgen` package (default
             is `DGEN`, i.e., `True`)
+
+          - `cbecs`: scale the electric load by the CBECS 2018 factor of
+            the county's census division (default is `CBECS`, i.e.,
+            `True`; see `loads._commercial_cbecs` and DESIGN decision 3e).
+            The factor is calculated with the unmatched buildings, so use
+            it with `unmatched=True`.
 
           - `refresh`: force cache refresh from source data
 
@@ -419,6 +443,12 @@ class Commercial(pd.DataFrame):
         if unmatched:
             data = self._add_unmatched(data,self.unmatched_energy(state,county))
 
+        # scale the electric load to CBECS 2018 by census division (decision 3e)
+        if cbecs is None:
+            cbecs = self.CBECS
+        if cbecs:
+            data = self._scale_cbecs(data,state)
+
         # replace the COMstock PV with the EIA-based DG (issue #76)
         if dgen is None:
             dgen = self.DGEN
@@ -556,6 +586,20 @@ class Commercial(pd.DataFrame):
             _logger.debug(f"no ComStock electric load; {mwh=} added as a flat load")
             data["elec_baseload_MW"] = data.get("elec_baseload_MW",0.0) + mwh / len(data)
             columns = [f"elec_{x}_MW" for x in ["baseload","cooling","heating"] if f"elec_{x}_MW" in data.columns]
+        data["elec_total_MW"] = data[columns].sum(axis=1)
+        dg = data["elec_dg_MW"].abs() if "elec_dg_MW" in data.columns else 0.0
+        data["elec_net_MW"] = data["elec_total_MW"] - dg
+        return data[sorted(data.columns)].round(4)
+
+    @staticmethod
+    def _scale_cbecs(data:pd.DataFrame,state:str) -> pd.DataFrame:
+        """@private Multiply the electric load by the CBECS factor of the state's division"""
+        scale = _commercial_cbecs.factor(state,Datacenter.UNLISTED)
+        columns = [f"elec_{x}_MW" for x in ["baseload","cooling","heating"] if f"elec_{x}_MW" in data.columns]
+        if scale == 1.0 or not columns:
+            return data
+        data = data.copy()
+        data[columns] = data[columns] * scale
         data["elec_total_MW"] = data[columns].sum(axis=1)
         dg = data["elec_dg_MW"].abs() if "elec_dg_MW" in data.columns else 0.0
         data["elec_net_MW"] = data["elec_total_MW"] - dg

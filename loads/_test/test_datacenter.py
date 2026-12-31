@@ -90,6 +90,7 @@ def test_total_adds_datacenters_after_the_cache(monkeypatch,tmp_path):
         def __init__(self,state,county,year):
             super().__init__({"elec_total_MW":2.0},index=index)
     monkeypatch.setattr(total_module,"Datacenter",Load)
+    monkeypatch.setattr(total_module.Commercial,"CBECS",False) # tested in test_commercial_cbecs.py
     monkeypatch.setattr(total_module,"county_load", # none unlisted
         lambda state,county,year:pd.DataFrame({"elec_total_MW":0.0},index=index))
     data = Total("CA","Alameda")

@@ -57,7 +57,9 @@ def test_total_sums_sectors_only(monkeypatch, tmp_path):
 
     def stock(value):
         class Stock(pd.DataFrame):
-            def __init__(self, state, county, *, dgen=None, refresh=False):
+            CBECS = False  # DESIGN.md decision 3e: tested in test_commercial_cbecs.py
+
+            def __init__(self, state, county, *, dgen=None, cbecs=None, refresh=False):
                 assert dgen is False  # Total needs no sector DG (#76)
                 super().__init__({"elec_total_MW": value, "nonelec_total_MW": value / 2,
                                   "elec_dg_MW": -1.0}, index=idx)
@@ -130,6 +132,7 @@ def test_total_legacy_loadshape_warns(monkeypatch, tmp_path):
 
     def stock(*args, **kwargs):
         return pd.DataFrame({"elec_total_MW": 1.0, "nonelec_total_MW": 1.0}, index=idx)
+    stock.CBECS = False  # DESIGN.md decision 3e: tested in test_commercial_cbecs.py
 
     def legacy(state, county, loadshape, refresh=False):
         return pd.DataFrame({"elec_total_MW": 5.0 * loadshape[0], "nonelec_total_MW": 0.0}, index=idx)
@@ -215,6 +218,13 @@ def test_commercial_unmatched_documented():
     out = loads.Commercial._add_unmatched(frame, 48.0)
     assert np.allclose(out["elec_total_MW"], 3.0) and np.allclose(out["elec_net_MW"], 3.0)
     assert np.allclose(out["nonelec_total_MW"], 3.0)
+
+
+def test_commercial_cbecs_documented():
+    # api.md: `cbecs` is keyword-only and on by default (DESIGN.md decision 3e)
+    p = params(loads.Commercial.__init__)
+    assert p["cbecs"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert p["cbecs"].default is None and loads.Commercial.CBECS is True
 
 
 # --- CalibrateEnergyPeak -----------------------------------------------------------

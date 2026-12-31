@@ -74,6 +74,7 @@ def caches(tmp_path,monkeypatch):
     monkeypatch.setattr(Residential,"CACHEDIR",cachedir)
     monkeypatch.setattr(Commercial,"CACHEDIR",cachedir)
     monkeypatch.setattr(Commercial,"UNMATCHED",False)
+    monkeypatch.setattr(Commercial,"CBECS",False) # tested in test_commercial_cbecs.py
     monkeypatch.setattr(dgen,"DG",_FakeDG)
     _FakeDG.calls = []
     return expected

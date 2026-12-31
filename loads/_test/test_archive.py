@@ -95,6 +95,7 @@ def archive(tmp_path,monkeypatch):
     # needs EIA and weather data; these tests check the cached file only
     monkeypatch.setattr(Residential,"DGEN",False)
     monkeypatch.setattr(Commercial,"DGEN",False)
+    monkeypatch.setattr(Commercial,"CBECS",False) # tested in test_commercial_cbecs.py
 
     return cachedir,expected
 
