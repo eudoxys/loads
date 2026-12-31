@@ -29,7 +29,7 @@ def inventory(monkeypatch,tmp_path):
     monkeypatch.setattr(Datacenter,"UNLISTED",True)
     monkeypatch.setattr(Datacenter,"FLOORAREA_SHARE",1.0)
     sites = {"A":lambda year: 1000.0 if year < 2024 else 2000.0}
-    def facilities(year):
+    def facilities(year,weather=None):
         return pd.DataFrame({"elec_total_MW":[x(year) for x in sites.values()]},index=list(sites))
     monkeypatch.setattr(Datacenters,"facilities",facilities)
     monkeypatch.setattr(Datacenter,"table",classmethod(
@@ -89,6 +89,16 @@ def test_listed_energy_is_cached(inventory,monkeypatch):
         raise AssertionError("calculated again")
     monkeypatch.setattr(Datacenter,"table",fail)
     assert remainder.listed_energy(2020) == pytest.approx(value)
+
+def test_listed_energy_needs_no_county_weather(inventory,monkeypatch):
+    """The inventory is read without county weather, so no NSRDB download is needed"""
+    weathers = []
+    def facilities(year,weather=None):
+        weathers.append(weather)
+        return pd.DataFrame({"elec_total_MW":[1000.0]},index=["A"])
+    monkeypatch.setattr(Datacenters,"facilities",facilities)
+    remainder.listed_energy(2020)
+    assert weathers and all(x is False for x in weathers)
 
 def test_negative_remainder(inventory,caplog):
     """A remainder below zero is zero, with a warning"""
@@ -150,7 +160,7 @@ def test_atlas_matches():
     assert set(matches["type"]) == {"building","campus"}
     listed = set()
     for year in (2018,2030):
-        frame = pd.DataFrame(Datacenters.facilities(year)).reset_index()
+        frame = pd.DataFrame(Datacenters.facilities(year,weather=False)).reset_index()
         for column in frame.select_dtypes(exclude="number"):
             listed |= set(frame[column].astype(str))
     assert set(matches["data_center"]) <= listed
