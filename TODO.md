@@ -13,8 +13,19 @@
 
 - [ ] Replace the assumed industrial-billed water share (0.5, DESIGN
   decision 4d, `loads/README.md`) with state data where they exist, CA
-  first (#86); the same correction for the `industry` catalog is
-  eudoxys/industry#15
+  first (#86): compare `Industrial` + `Agricultural` + `public_services`
+  water with EIA-861 industrial + commercial sales by state. The same
+  correction for the `industry` catalog, which scales its facility energy
+  to the full industrial sales, is eudoxys/industry#15
+
+- [ ] Replace the model energy in `loads/wecc/county_mwh.csv` with EIA-861M
+  retail sales allocated to counties, then rebuild `county_cf.csv`,
+  `wecc_estimate.csv.gz` and the node estimates (#75)
+
+- [ ] Use reported site energy for large plants, such as the Morenci and
+  Safford copper mines in Arizona: subtract it from the state's EIA
+  industrial sales before the inventory is scaled, and put it in the
+  plant's county (#77)
 
 - [x] Add the `public_services` loads to `Estimator` training, so its
   `elec_total_MW` matches `Total` (DESIGN decision 3c; `loads/estimator.py`)

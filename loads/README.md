@@ -26,8 +26,8 @@ never scaled to EIA sales.
 
 `loads/wecc/county_mwh.csv` is described as EIA-861M retail sales allocated
 to counties, but it holds model energy (`Energy` sums of `Estimator`). Until
-issue #75 is resolved, treat it, `county_cf.csv` and `wecc_estimate.csv.gz` as
-model results, not EIA data.
+it is replaced (see [`TODO.md`](../TODO.md)), treat it, `county_cf.csv` and
+`wecc_estimate.csv.gz` as model results, not EIA data.
 
 ### Customer classes and model columns
 
@@ -93,7 +93,8 @@ Central Arizona Project pumping and no industrial-billed data centers.
 - Residential is 6% above the sales after the DG is subtracted.
 - The county distribution is not checked by this comparison. For example,
   Greenlee and Graham have 468.4 GWh of industrial load, but Morenci Water &
-  Electric sold 2,606.3 GWh to the two mines there (issue #77).
+  Electric sold 2,606.3 GWh to the two mines there. The use of site data
+  for large plants is listed in [`TODO.md`](../TODO.md).
 
 ## Water and Wastewater Loads
 
@@ -178,15 +179,14 @@ equal the reduced sales. `public_services` is not changed.
   Alameda's industrial electricity from 1,490.1 to 1,348.7 GWh (agricultural
   from 23.4 to 21.1 GWh).
 
-### Remaining work
+### Limits
 
+- `WATER_SHARE` is an assumption, not state data. CA matters most (19% of
+  its industrial sales). Checking the share against state data is listed in
+  [`TODO.md`](../TODO.md).
 - The `industry` catalog scales to the same EIA industrial sales without
-  water rows, so its facility energy has the same inflation
-  (eudoxys/industry#15).
-- Check the share where state data exist: compare `Industrial` +
-  `Agricultural` + `public_services` water with EIA-861 industrial +
-  commercial sales by state. CA matters most (19% of its industrial sales)
-  (#86).
+  water rows, so its facility energy has the same inflation. The correction
+  is listed in [`TODO.md`](../TODO.md).
 
 ## Data Centers in Industrial Sales
 
@@ -466,5 +466,6 @@ License and uses OpenStreetMap data; only its row ids are kept here.
 (`Agriculture`) are deprecated and kept in place. They issue a
 `DeprecationWarning` on construction. Package code uses them only for the
 non-electric columns of `Industrial`/`Agricultural` and for the deprecated
-`Total.INDUSTRY_LOADSHAPE`/`AGRICULTURE_LOADSHAPE`. Removing them (#88) is a
-separate PR, once a non-electric source replaces them (#87).
+`Total.INDUSTRY_LOADSHAPE`/`AGRICULTURE_LOADSHAPE`. They can be removed only
+after a non-electric source replaces them; both steps are listed in
+[`TODO.md`](../TODO.md).
