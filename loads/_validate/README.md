@@ -431,6 +431,21 @@ reference as $y$.
   errors in MW are larger per unit (fewer, larger units) and relative
   errors smaller.
 
+## Sectors and EIA-861 customer classes
+
+`validate_eia_classes.py` compares the 2018 `Total` of every county of a set
+of states with the EIA-861 retail sales by customer class, after the
+adjustments of *EIA Data and Customer Classes* in `loads/README.md`. It also
+compares the EIA-861 residential customers with the housing units, lists the
+sales of irrigation and electrical districts, and compares the OpenEI floor
+area and the ComStock electricity intensity with CBECS 2018 by census
+division. Run
+
+	python3 validate_eia_classes.py --output FOLDER --states AZ,CA,NV,OR,UT
+
+The county sums are cached in `FOLDER`. The results for AZ, CA, NV, OR and UT
+are in `loads/README.md`, *Commercial coverage by state*.
+
 ## Comparison to existing models
 
 | Method | Spatial unit | Test design | MAPE (%) |

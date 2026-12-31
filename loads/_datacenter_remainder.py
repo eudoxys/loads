@@ -115,7 +115,7 @@ def listed_energy(year:int) -> float:
     """
     if year < Datacenters.FIRST_YEAR:
         return 0.0
-    facilities = pd.DataFrame(Datacenters.facilities(year))
+    facilities = pd.DataFrame(Datacenters.facilities(year,weather=False))
     key = hashlib.sha256(json.dumps([
         year,Datacenter.LOAD_FACTOR,facilities.to_csv(),
         ]).encode()).hexdigest()[:16]

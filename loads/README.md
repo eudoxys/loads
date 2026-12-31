@@ -72,29 +72,84 @@ The mapping depends on these assumptions:
 ### Example: Arizona, 2018
 
 All values in GWh. The model values are sums of `Total("AZ",county)` over the
-15 counties with `Datacenter.UNLISTED = False`, and the 2018 `dgen` DG.
-Arizona has 1,951.7 GWh of water supply and wastewater load, 2,500.0 GWh of
-Central Arizona Project pumping and no industrial-billed data centers.
+15 counties and the 2018 `dgen` DG. Arizona has 1,951.7 GWh of water supply and
+wastewater load, 2,500.0 GWh of Central Arizona Project pumping and no
+industrial-billed data centers.
 
 | Class | Model, mapped | Adjustments | Model, comparable | EIA-861 | Ratio |
 |---|---:|---|---:|---:|---:|
 | Residential | 38,271.5 | DG −1,510.7 | 36,760.8 | 34,660.3 | 1.061 |
-| Commercial | 26,937.7 | CAP −2,500.0, water −975.9, DG −730.5 | 22,731.3 | 29,683.6 | 0.766 |
-| Industrial | 13,018.6 | water +975.9, DG −24.0 | 13,970.5 | 13,994.4 | 0.998 |
-| Transportation | 31.8 | | 31.8 | 8.0 | 3.98 |
-| Total | 78,259.7 | | 73,494.4 | 78,346.3 | 0.938 |
+| Commercial | 27,150.4 | CAP −2,500.0, water −975.8, DG −730.5 | 22,944.0 | 29,683.6 | 0.773 |
+| Industrial | 13,018.6 | water +975.8, DG −24.0 | 13,970.5 | 13,994.4 | 0.998 |
+| Transportation | 31.8 | | 31.8 | 8.0 | 3.97 |
+| Total | 78,472.3 | | 73,707.1 | 78,346.3 | 0.941 |
 
 - Industrial matches by construction, apart from the industrial DG.
-- Commercial includes the 889.9 GWh of listed data centers in Maricopa. The
-  remaining gap, 7.0 TWh, is not assigned to particular loads. The unlisted
-  data centers (`Datacenter.UNLISTED = True`, the default) are not in this
-  example: they replace the CBECS computing load in `Commercial` and need the
-  NSRDB weather of every listed site.
+- Commercial includes the 889.9 GWh of listed data centers in Maricopa and the
+  unlisted data centers in `elec_commercial_MW`. The remaining gap is 6.7 TWh
+  (see *Commercial coverage by state*).
 - Residential is 6% above the sales after the DG is subtracted.
 - The county distribution is not checked by this comparison. For example,
   Greenlee and Graham have 468.4 GWh of industrial load, but Morenci Water &
   Electric sold 2,606.3 GWh to the two mines there. The use of site data
   for large plants is listed in [`TODO.md`](../TODO.md).
+
+### Commercial coverage by state
+
+`loads/_validate/validate_eia_classes.py` makes the comparison above for
+several states (2018, all counties, unlisted data centers included) and runs
+two further checks: billing reclassification and CBECS. The results for five
+states follow.
+
+| Model ÷ EIA-861 | AZ | CA | NV | OR | UT |
+|---|---:|---:|---:|---:|---:|
+| Residential | 1.061 | 1.208 | 1.056 | 0.985 | 0.966 |
+| Commercial | 0.773 | 1.391 | 1.299 | 0.754 | 0.764 |
+| Industrial | 0.998 | 0.990 | 0.997 | 0.999 | 0.999 |
+| Total | 0.941 | 1.248 | 1.115 | 0.912 | 0.897 |
+
+**The commercial error is not one gap.** The model is 23% to 25% below the
+commercial sales in AZ, OR and UT, and 39% and 30% above them in CA and NV.
+Listed data centers are in the NV (2,979 GWh) and OR (2,260 GWh) commercial
+values. The CBECS check separates two causes:
+
+| Census division | Mountain | Pacific |
+|---|---:|---:|
+| OpenEI floor area, all states, no apartments (million sf) | 4,843 | 10,875 |
+| CBECS 2018 floorspace (million sf, Table B1) | 7,680 | 11,952 |
+| ComStock electricity intensity, all states (kWh/sf) | 13.8 | 17.7 |
+| ComStock intensity, modeled states (kWh/sf) | 14.2 (AZ, NV, UT) | 18.4 (CA, OR) |
+| CBECS 2018 electricity intensity (kWh/sf, Table C14) | 12.8 | 11.7 |
+| CBECS electricity ÷ EIA-861 commercial sales | 0.99 | 0.84 |
+
+- **Floor area (Mountain).** The OpenEI inventory has 63% of the CBECS
+  floorspace of the Mountain division. CBECS floorspace times CBECS intensity
+  gives 99% of the division's commercial sales, so missing floor area can
+  explain most of the AZ and UT shortfall. The Pacific inventory has 91% of
+  the CBECS floorspace.
+- **Intensity (Pacific).** The ComStock AMY2018 release 1 metadata gives
+  19.1 kWh/sf for CA (118.2 TWh on 6,193 million sf, before the floor area
+  scaling) and 15.5 kWh/sf for AZ. The CBECS Pacific value is 11.7 kWh/sf.
+  The CA ComStock buildings alone use more electricity than the state's
+  commercial sales. Schools (28 kWh/sf), strip malls (28 kWh/sf) and
+  restaurants (64 and 110 kWh/sf) are among the most intense building types
+  in the CA metadata. The floor area scaling keeps the ComStock intensity, so
+  `Commercial` has the same excess.
+- **Billing reclassification is small.** EIA-861 residential customers are
+  91% to 96% of the housing units that scale `Residential` (2020 Census
+  counts, which include vacant units). This is consistent with individually
+  metered homes, so there is no sign of many master-metered apartments. The
+  AZ residential excess (2.1 TWh) is less than the load of buildings with five
+  or more units (3.4 TWh), but the CA excess (18.5 TWh) is more than that load
+  (16.7 TWh), so apartment billing can't explain all of it. The AZ
+  electrical and irrigation districts sell 384 GWh as commercial. The CA
+  irrigation districts (Imperial, Merced, Modesto,
+  Turlock) are full utilities, so their commercial sales are not irrigation.
+- **Residential.** The model is 21% above the CA residential sales after the
+  DG is subtracted. This check does not explain it.
+
+The corrections that follow from these checks are listed in
+[`TODO.md`](../TODO.md).
 
 ## Water and Wastewater Loads
 
