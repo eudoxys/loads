@@ -7,7 +7,7 @@ that support it. Figures are for 2018 unless stated.
 
 ## EIA Data and Customer Classes
 
-Issue #76. `loads` builds load from building stock models, inventories and
+`loads` builds load from building stock models, inventories and
 facility lists, not from utility sales. EIA data sets the totals that those
 sources can't give, supplies the rooftop solar that retail sales are net of,
 and provides targets for calibration. Residential and commercial load is
