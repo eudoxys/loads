@@ -35,8 +35,9 @@
   NV commercial load is 69% above its EIA sales and OR 42% below
   (`loads/README.md`, *Commercial coverage by state*)
 
-- [ ] Rebuild the WECC output files and the `eudoxys/wecc` archive with the
-  CBECS division scaling
+- [ ] Rebuild the WECC output files (`loads/wecc/*estimate*.csv.gz`) with the
+  CBECS division scaling; the archive load totals stay unscaled (DESIGN
+  decision 3e)
 
 - [ ] Find the cause of the CA residential excess (21% above EIA residential
   sales net of DG)
