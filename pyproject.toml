@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.package-data]
 loads = ["*.py", "skill/*.md", "skill/reference/*.md", "datacenter_atlas_matches.csv", "wecc/county_mwh.csv", "wecc/county_dg.csv.gz",
-    "wecc/county_dg_scaled.csv.gz", "wecc/wecc_estimate.csv.gz", "wecc/node_estimate.csv.gz"]
+    "wecc/county_dg_scaled.csv.gz", "wecc/wecc_estimate.csv.gz", "wecc/node_estimate.csv.gz", "commercial_cbecs.csv"]
 
 [tool.setuptools.dynamic]
 dependencies = {file=["requirements.txt"]}

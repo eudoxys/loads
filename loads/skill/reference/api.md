@@ -78,7 +78,7 @@ plumbing; drops `year` and `dg`).
 
 ```python
 Residential(state: str, county: str, *, collect=None, dgen: bool = None, refresh=False)
-Commercial(state: str, county: str, *, collect=None, unmatched=None, dgen: bool = None, refresh=False)
+Commercial(state: str, county: str, *, collect=None, unmatched=None, dgen: bool = None, cbecs: bool = None, refresh=False)
 ```
 
 2018 hourly sector loads by category (see [data-model.md](data-model.md)).
@@ -94,8 +94,16 @@ not model, allocated by the county's unmatched floor area and spread over
 the electric columns with the county's ComStock shape (non-electric
 columns unchanged). The computing of the "other" buildings is left out while
 `Datacenter.UNLISTED` is `True` **[tested]**, because `Total` and `Estimator` add the
-unlisted data centers. `collect` overrides the end-use → category map
-(`COLLECT`). There is no year argument.
+unlisted data centers. Unless `cbecs=False` (default `CBECS = True`
+**[tested]**), the electric columns are then multiplied by one factor for the
+county's census division (`loads._commercial_cbecs.factor`, DESIGN decision
+3e), so the division's modeled buildings use the CBECS 2018 electricity less
+the `public_services` public buildings and, while `Datacenter.UNLISTED` is
+`True`, the computing that the unlisted data centers replace. The factors are
+0.70 (Pacific) to 1.58 (West North Central). The cached `C` file is unscaled;
+`Total` applies the same factor to its commercial buildings after its own
+cache is read. `collect` overrides the end-use → category map (`COLLECT`).
+There is no year argument.
 
 `elec_total_MW` is gross of on-site PV. Unless `dgen=False` (default
 `DGEN = True`), `elec_dg_MW` is not the ResStock/ComStock PV but the

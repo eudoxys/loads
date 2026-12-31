@@ -5,6 +5,103 @@ long for a docstring. The docstrings say what the code does; `DESIGN.md`
 holds the numbered decisions. This file explains why, with the numbers
 that support it. Figures are for 2018 unless stated.
 
+## Data Flow
+
+The diagram shows how the sources become the sector columns of `Total`, the
+`Estimator` prediction and the WECC files. Solid arrows carry load. Dotted
+arrows are adjustments: energy that is taken out of a target so it isn't
+counted twice, or a factor that scales a load.
+
+```mermaid
+flowchart LR
+    subgraph RIN["Residential inputs"]
+        RES[("ResStock 2018")]
+        UNITS[("Census<br/>housing units")]
+    end
+    subgraph CIN["Commercial inputs"]
+        COM[("ComStock 2018")]
+        AREA[("OpenEI floor area")]
+        CBECS[("CBECS 2018")]
+    end
+    subgraph IIN["Industrial inputs"]
+        INV[("NREL #97 inventory<br/>via industry")]
+        E861[("EIA-861<br/>industrial sales")]
+    end
+    subgraph DIN["Data center inputs"]
+        DCS[("datacenters<br/>inventory")]
+        LBNL[("LBNL national<br/>data center energy")]
+    end
+    subgraph OIN["Shared inputs"]
+        PUB[("public_services")]
+        WX[("NSRDB weather")]
+        E861M[("EIA-861M<br/>small-scale solar")]
+        E930[("EIA-930<br/>BA demand")]
+    end
+
+    R["Residential"]
+    C["Commercial"]
+    I["Industrial and<br/>Agricultural"]
+    D["Datacenter<br/>listed sites"]
+    U["unlisted<br/>data centers"]
+    DG["dgen DG"]
+
+    RES --> R
+    UNITS --> R
+    COM --> C
+    AREA --> C
+    CBECS -->|"buildings outside ComStock"| C
+    CBECS -.->|"division factor"| C
+    INV --> I
+    E861 --> I
+    DCS --> D
+    LBNL --> U
+    DCS -.->|"listed sites"| U
+    DCS -.->|"billed as industrial"| I
+    U -.->|"computing"| C
+    PUB -.->|"water billed as industrial"| I
+    PUB -.->|"public buildings"| C
+    E861M --> DG
+
+    T["Total<br/>sector columns"]
+    R --> T
+    C --> T
+    I --> T
+    D --> T
+    U -->|"to commercial"| T
+    PUB -->|"to commercial and<br/>transportation"| T
+
+    EST["Estimator<br/>TSGAM"]
+    T -->|"2018 fit"| EST
+    WX --> EST
+    WX --> D
+    WX --> DG
+    D -->|"each year"| EST
+
+    WTE[("wecc_total_estimate.csv.gz<br/>node_estimate_total.csv.gz")]
+    EST --> WTE
+
+    CAL["Calibrate"]
+    EST --> CAL
+    DG -->|"net load"| CAL
+    E930 --> CAL
+```
+
+- **Commercial** is ComStock scaled by OpenEI floor area, plus the CBECS
+  buildings that ComStock doesn't model. One factor per census division then
+  scales it to CBECS 2018, less the `public_services` public buildings and the
+  computing of the unlisted data centers (*Commercial coverage by state*).
+- **Industrial and agricultural** are the NREL #97 inventory scaled to EIA-861
+  industrial sales, less the water and data centers that utilities bill as
+  industrial (*Water and Wastewater Loads*, *Data Centers in Industrial
+  Sales*).
+- **Unlisted data centers** are the LBNL national energy less the listed
+  sites and the ComStock office server rooms, added to commercial (*Unlisted
+  Data Centers*).
+- **DG** is not in `Total`. The sector frames carry their own sector's DG, and
+  calibration uses net load.
+- `wecc_estimate.csv.gz`, `node_estimate.csv.gz` and the calibrated WECC files
+  are from before several of these steps (see `loads/wecc/README.md`).
+
 ## EIA Data and Customer Classes
 
 `loads` builds load from building stock models, inventories and
@@ -72,22 +169,24 @@ The mapping depends on these assumptions:
 ### Example: Arizona, 2018
 
 All values in GWh. The model values are sums of `Total("AZ",county)` over the
-15 counties and the 2018 `dgen` DG. Arizona has 1,951.7 GWh of water supply and
+15 counties, with the CBECS division scaling (Mountain, ×1.430), and the 2018
+`dgen` DG. Arizona has 1,951.7 GWh of water supply and
 wastewater load, 2,500.0 GWh of Central Arizona Project pumping and no
 industrial-billed data centers.
 
 | Class | Model, mapped | Adjustments | Model, comparable | EIA-861 | Ratio |
 |---|---:|---|---:|---:|---:|
 | Residential | 38,271.5 | DG −1,510.7 | 36,760.8 | 34,660.3 | 1.061 |
-| Commercial | 27,150.4 | CAP −2,500.0, water −975.8, DG −730.5 | 22,944.0 | 29,683.6 | 0.773 |
+| Commercial | 35,071.5 | CAP −2,500.0, water −975.8, DG −730.5 | 30,865.2 | 29,683.6 | 1.040 |
 | Industrial | 13,018.6 | water +975.8, DG −24.0 | 13,970.5 | 13,994.4 | 0.998 |
 | Transportation | 31.8 | | 31.8 | 8.0 | 3.97 |
-| Total | 78,472.3 | | 73,707.1 | 78,346.3 | 0.941 |
+| Total | 86,393.5 | | 81,628.3 | 78,346.3 | 1.042 |
 
 - Industrial matches by construction, apart from the industrial DG.
 - Commercial includes the 889.9 GWh of listed data centers in Maricopa and the
-  unlisted data centers in `elec_commercial_MW`. The remaining gap is 6.7 TWh
-  (see *Commercial coverage by state*).
+  unlisted data centers in `elec_commercial_MW`. Without the CBECS scaling
+  (`Commercial.CBECS = False`) it is 22,944.0 GWh comparable, 0.773 of the
+  sales (see *Commercial coverage by state*).
 - Residential is 6% above the sales after the DG is subtracted.
 - The county distribution is not checked by this comparison. For example,
   Greenlee and Graham have 468.4 GWh of industrial load, but Morenci Water &
@@ -99,9 +198,10 @@ industrial-billed data centers.
 `loads/_validate/validate_eia_classes.py` makes the comparison above for
 several states (2018, all counties, unlisted data centers included) and runs
 two further checks: billing reclassification and CBECS. The results for five
-states follow.
+states without the CBECS division scaling (`Commercial.CBECS = False`) follow;
+the scaling that these checks led to is described at the end of the section.
 
-| Model ÷ EIA-861 | AZ | CA | NV | OR | UT |
+| Model ÷ EIA-861, without CBECS scaling | AZ | CA | NV | OR | UT |
 |---|---:|---:|---:|---:|---:|
 | Residential | 1.061 | 1.208 | 1.056 | 0.985 | 0.966 |
 | Commercial | 0.773 | 1.391 | 1.299 | 0.754 | 0.764 |
@@ -148,8 +248,36 @@ values. The CBECS check separates two causes:
 - **Residential.** The model is 21% above the CA residential sales after the
   DG is subtracted. This check does not explain it.
 
-The corrections that follow from these checks are listed in
-[`TODO.md`](../TODO.md).
+#### CBECS division scaling
+
+DESIGN decision 3e follows from these checks. `Commercial` and `Total`
+multiply the commercial building electricity by one factor per census
+division, so that the division's modeled buildings use the CBECS 2018
+electricity (Table C13), less the `public_services` public buildings, which
+CBECS also counts, and less the computing that the unlisted data centers
+replace. The factors are in `loads/commercial_cbecs.csv`:
+
+| Division | Factor | Division | Factor |
+|---|---:|---|---:|
+| New England | 0.901 | East South Central | 1.043 |
+| Middle Atlantic | 1.112 | West South Central | 1.161 |
+| East North Central | 1.400 | Mountain | 1.430 |
+| West North Central | 1.582 | Pacific | 0.699 |
+| South Atlantic | 1.106 | | |
+
+With the scaling, the commercial load of the five states is 1.03 of their
+EIA-861 commercial sales (1.19 without it), and the total load 1.06 (1.12):
+
+| Model ÷ EIA-861, with CBECS scaling | AZ | CA | NV | OR | UT |
+|---|---:|---:|---:|---:|---:|
+| Commercial | 1.040 | 1.029 | 1.686 | 0.576 | 1.006 |
+| Total | 1.042 | 1.084 | 1.239 | 0.853 | 0.991 |
+
+One factor corrects a division, not each of its states. AZ, CA and UT are
+within 4% of their sales. NV and OR are further from them than before: NV
+commercial is 69% above its sales, and OR 42% below. Their errors have
+another cause than the division's, which these checks don't find. The state
+corrections that remain are listed in [`TODO.md`](../TODO.md).
 
 ## Water and Wastewater Loads
 
@@ -356,7 +484,7 @@ default `EstimatorConfig(public_services=True)`, its `commercial` sector
 includes the `public_services` load except transit and its `transportation`
 sector is the transit (DESIGN decision 3c). The load is added only for the
 `elec_total_MW` and `elec_net_MW` enduses. The default training data then
-equals `Total`'s `elec_total_MW` in every hour (Alameda CA, 2018: 13,528.5
+equals `Total`'s `elec_total_MW` in every hour (Alameda CA, 2018: 11,721.2
 GWh with `Datacenter.UNLISTED = False`, of which 2,487.9 GWh is
 `public_services`). `Total` also has the listed and unlisted data centers of
 2018, which `Estimator` adds after the fit.
@@ -494,7 +622,8 @@ License and uses OpenStreetMap data; only its row ids are kept here.
 ### Effect
 
 - Alameda CA, 2018: 191.8 GWh of unlisted data centers are added and 150.6 GWh
-  of CBECS computing is taken out. Commercial goes from 8,445.8 to 8,487.0 GWh.
+  of CBECS computing is taken out. Commercial goes from 8,445.8 to 8,487.0 GWh
+  (without the CBECS division scaling).
 - The remainder is 1.9% of the EIA-861 commercial sales in 2018 and 6.4% in 2023.
   The largest state share is 3.4% in 2018 and 12.5% in 2023 (HI).
 - Commercial load (with `public_services`) as a share of EIA-861 commercial sales

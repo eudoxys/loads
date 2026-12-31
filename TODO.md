@@ -27,14 +27,21 @@
   industrial sales before the inventory is scaled, and put it in the
   plant's county (#77)
 
-- [ ] Correct the commercial floor area where the OpenEI inventory is short
-  of the CBECS 2018 floorspace (Mountain division: 63%; AZ and UT commercial
-  load is 23% below EIA sales), e.g., scale it to the CBECS division
-  floorspace (`loads/README.md`, *Commercial coverage by state*)
+- [x] Correct the commercial floor area and ComStock intensity to CBECS
+  2018 by census division (DESIGN decision 3e, `loads/_commercial_cbecs.py`;
+  AZ, CA and UT commercial load within 4% of EIA sales)
 
-- [ ] Correct the ComStock electricity intensity where it exceeds CBECS 2018
-  (Pacific division: 17.7 vs 11.7 kWh/sf; CA commercial load is 39% above
-  EIA sales), by building type and division, or use a later ComStock release
+- [ ] Find the state causes that the CBECS division scaling doesn't correct:
+  NV commercial load is 69% above its EIA sales and OR 42% below
+  (`loads/README.md`, *Commercial coverage by state*)
+
+- [x] Rebuild the uncalibrated WECC estimate (`wecc_total_estimate.csv.gz`,
+  `node_estimate_total.csv.gz`) with the CBECS division scaling; the archive
+  load totals stay unscaled (DESIGN decision 3e)
+
+- [ ] Rebuild `wecc_estimate.csv.gz`, `node_estimate.csv.gz` and the
+  calibrated WECC files with the CBECS division scaling, after
+  `county_mwh.csv` holds EIA retail sales (#75)
 
 - [ ] Find the cause of the CA residential excess (21% above EIA residential
   sales net of DG)

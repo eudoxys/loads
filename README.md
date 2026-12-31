@@ -157,19 +157,21 @@ which returns 8760 hourly rows with the columns `elec_residential_MW`,
 `elec_transportation_MW`, `elec_datacenter_MW` and `elec_total_MW`. Commercial includes the
 county's public-service loads (street lighting, water, wastewater, public
 buildings, ...) and transportation its electric transit, from
-`public_services`. Its 2018 energy (GWh) is
+`public_services`. The commercial buildings are scaled to the CBECS 2018
+electricity of the census division (`Commercial.CBECS`; see
+[`loads/README.md`](loads/README.md)). Its 2018 energy (GWh) is
 
     print((Total("CA","Alameda").sum()/1000).round(1))
 
 which outputs
 
     elec_residential_MW        3552.7
-    elec_commercial_MW         8487.0
+    elec_commercial_MW         6691.4
     elec_industrial_MW         1348.7
     elec_agricultural_MW         21.1
     elec_transportation_MW      160.2
     elec_datacenter_MW            0.0
-    elec_total_MW             13569.7
+    elec_total_MW             11774.1
     dtype: float64
 
 `Total` only sums the sectors: it has no weather, distributed generation or

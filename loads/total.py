@@ -53,17 +53,18 @@ Their 2018 energy (GWh) is
 which outputs
 
     elec_residential_MW        3552.7
-    elec_commercial_MW         8487.0
+    elec_commercial_MW         6691.4
     elec_industrial_MW         1348.7
     elec_agricultural_MW         21.1
     elec_transportation_MW      160.2
     elec_datacenter_MW            0.0
-    elec_total_MW             13569.7
+    elec_total_MW             11774.1
     dtype: float64
 
 The commercial column includes 2327.7 GWh of `public_services` load and 191.8
 GWh of unlisted data centers, and the transportation column 160.2 GWh of
-`public_services` load.
+`public_services` load. The commercial buildings are scaled to CBECS 2018 by
+census division (Pacific, ×0.699; DESIGN decision 3e, `Commercial.CBECS`).
 
 To get the non-electric sector loads instead use
 
@@ -126,6 +127,7 @@ from loads.industrial import Industrial
 from loads.agricultural import Agricultural
 from loads.datacenter import Datacenter
 from loads._datacenter_remainder import county_load
+from loads import _commercial_cbecs
 from loads.industry import Industry
 from loads.agriculture import Agriculture
 
@@ -257,6 +259,17 @@ class Total(pd.DataFrame):
         elif not data.index.tz == "UTC":
             data.index = data.index.tz_convert("UTC")
 
+        # the CBECS division scaling of the commercial buildings is applied
+        # after the cache is read, so files without it (local or archived)
+        # stay valid (DESIGN decision 3e)
+        if fuel == "elec" and Commercial.CBECS:
+            scale = _commercial_cbecs.factor(state,Datacenter.UNLISTED)
+            if scale != 1.0:
+                load = Commercial(state,county,dgen=False,cbecs=False)["elec_total_MW"]
+                load = load.reindex(data.index).fillna(0.0) * (scale - 1)
+                data["elec_commercial_MW"] += load
+                data["elec_total_MW"] += load
+
         # data centers are added after the cache is read, so files without
         # them (local or archived) stay valid (DESIGN decision 21)
         load = Datacenter(state,county,year=self.TRAINING_YEAR)[f"{fuel}_total_MW"]
@@ -289,7 +302,8 @@ class Total(pd.DataFrame):
             data={f"{fuel}_residential_MW":residential[f"{fuel}_total_MW"]},
             index=residential.index,
             )
-        data[f"{fuel}_commercial_MW"] = Commercial(state,county,dgen=False,refresh=refresh)[f"{fuel}_total_MW"]
+        data[f"{fuel}_commercial_MW"] = Commercial(state,county,dgen=False,cbecs=False,
+            refresh=refresh)[f"{fuel}_total_MW"]
 
         # industrial and agricultural loads from eudoxys/industry (decision 4b)
         for sector,current,legacy,loadshape in [

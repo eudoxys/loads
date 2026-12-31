@@ -11,6 +11,7 @@ question. Summarized from the `loads` package docstring and source
 ResStock 2018 (5 types) ─┐ × Census housing units ─────────► Residential
 ComStock 2018 (14 types) ┘ × OpenEI floor area (no apts) ──► Commercial
 CBECS 2018 service/other/vacant × unmatched floor area ────► Commercial
+CBECS 2018 electricity by census division ÷ modeled ───────► × Commercial (one factor per division)
 NLR #97 × EIA-861 industrial sales (industry) × NAICS shape ─► Industrial, Agricultural
 public_services: transit ────────────────────────────────────► transportation
 public_services: lighting, water, public buildings, ... ─────► + commercial

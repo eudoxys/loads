@@ -203,6 +203,7 @@ def _sectors(monkeypatch,index):
         data[f"{fuel}_total_MW"] = data.sum(axis=1)
         return data
     monkeypatch.setattr(Total,"_sum_sectors",classmethod(sum_sectors))
+    monkeypatch.setattr(Commercial,"CBECS",False) # tested in test_commercial_cbecs.py
     class Load(pd.DataFrame):
         """No listed data centers"""
         UNLISTED = True

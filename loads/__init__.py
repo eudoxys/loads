@@ -105,7 +105,11 @@ How the estimate is produced
     by OpenEI commercial floor area, plus the CBECS 2018 electricity of the
     service, other and vacant buildings that ComStock does not model,
     allocated by their floor area and shaped like the county's ComStock
-    load.
+    load. The electric load of these buildings is then multiplied by one
+    factor per census division, so that each division matches the CBECS
+    2018 electricity of its commercial buildings, less the public buildings
+    that `public_services` adds and the computing of the unlisted data
+    centers (DESIGN decision 3e; 0.70 Pacific to 1.58 West North Central).
 
   - Residential and commercial `elec_total_MW` are gross of on-site PV, as
     in ResStock and ComStock. Their `elec_dg_MW` is the sector's EIA-861M
@@ -178,6 +182,10 @@ What is not promised
     measured load; agriculture is flat, and neither responds to weather.
     Their state totals match EIA-861 industrial sales, but their county and
     NAICS mix is the 2014 inventory's.
+
+  - The CBECS factor corrects a census division, not each state: in 2018
+    the commercial load of NV is 69% above its EIA-861 commercial sales and
+    that of OR 42% below, while AZ, CA and UT are within 4%.
 
   - Neither `Total` nor `Estimator` calibrates to EIA totals. Their results
     are not adjusted to reported state sales unless `loads.calibrate` (or
@@ -289,6 +297,7 @@ flowchart TB
         CENSUS[("US Census<br/>housing units")]
         OEDI_COM[("NLR ComStock<br/>OEDI S3")]
         OPENEI[("OpenEI #906<br/>floor area")]
+        CBECS[("EIA CBECS 2018<br/>by census division")]
         NLR97[("eudoxys/industry<br/>NLR #97, EIA-861,<br/>Census QPC")]
         PUBSVC[("eudoxys/public_services<br/>public-service<br/>loads")]
     end
@@ -309,6 +318,7 @@ flowchart TB
     WX ~~~ OPENEI & OPENEI
     WX ~~~ NLR97 & NLR97 & NLR97
     WX ~~~ PUBSVC & PUBSVC
+    WX ~~~ CBECS & CBECS
 
     %% ---------- sector models ----------
     RESID["residential.py"]
@@ -321,6 +331,7 @@ flowchart TB
     CENSUS -- units.py --> RESID
     OEDI_COM -- comstock.py --> COMM
     OPENEI -- floorarea.py --> COMM
+    CBECS -- _commercial_cbecs.py --> COMM
     NLR97 --> IND
     NLR97 --> AGR
 
@@ -393,7 +404,7 @@ flowchart TB
     classDef bundled fill:#eceff1,stroke:#607d8b,color:#263238
     classDef output fill:#e8f5e9,stroke:#2e7d32,color:#1b4d20
     classDef note fill:#fffde7,stroke:#c9b458,color:#4a4000
-    class FIPS,GEOJSON,EIA,OEDI_RES,CENSUS,OEDI_COM,OPENEI,NLR97,PUBSVC,WX,WECCGIS,NODES external
+    class FIPS,GEOJSON,EIA,OEDI_RES,CENSUS,OEDI_COM,OPENEI,CBECS,NLR97,PUBSVC,WX,WECCGIS,NODES external
     class DGEN_RAW,DGOUT,MWH_CF,CLUSTERS bundled
     class SUM,EST,CAL,CLI,AGG,EVAL output
     class NOTE note

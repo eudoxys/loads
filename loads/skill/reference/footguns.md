@@ -194,6 +194,13 @@ the tracking issues above or open a new one.
     with other settings. Archived `T_*` files from before #92 count part of
     them twice; use `refresh=True`.
 
+19g. **Commercial is scaled to CBECS by census division.** One factor per
+    division (0.70 Pacific, 1.43 Mountain) corrects the division as a whole,
+    not each state: in 2018 NV commercial is far above its EIA sales and OR
+    far below. → compare a state with EIA-861 sales before using it alone
+    (`loads/_validate/validate_eia_classes.py`); `Commercial.CBECS = False`
+    (or `cbecs=False`) restores the unscaled ComStock load, in `Total` too.
+
 20. **`Industry`/`Agriculture` are deprecated** (`DeprecationWarning`;
     use `Industrial`/`Agricultural`), and so are `Total.INDUSTRY_LOADSHAPE`/
     `AGRICULTURE_LOADSHAPE`, which make `Total` use them. Their

@@ -38,8 +38,10 @@ The hourly load is obtained from `loads.estimator.Estimator` for the years
 2018 through 2022 using the parsimonious TSGAM harmonics of the county's
 cluster medoid (see `loads/clusters.csv`) given in Table II of the IEEE PES
 GM 2027 paper (see `HARMONICS` and References). The 2018 reference year
-data is kept as the actual sector loads. Unlike `wecc_estimate.py`, the
-estimate is not rescaled to match the county's monthly energy.
+data is kept as the actual sector loads, so it equals `loads.total.Total`,
+with the commercial buildings scaled to CBECS 2018 by census division
+(DESIGN decision 3e). Unlike `wecc_estimate.py`, the estimate is not
+rescaled to match the county's monthly energy.
 
 The rows of the output are hourly UTC timestamps. The columns are named
 `COUNTY ST`, where `COUNTY` is the county name and `ST` is the state

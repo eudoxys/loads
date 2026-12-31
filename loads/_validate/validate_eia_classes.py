@@ -127,7 +127,7 @@ def county_row(state:str,county:str) -> dict:
     for category in ["water_supply","wastewater","conveyance_wholesale"]:
         row[category] = _gwh(PublicServices(state,county,YEAR,
             categories=[category])["elec_total_MW"])
-    row["comstock"] = _gwh(Commercial(state,county,dgen=False,unmatched=False)["elec_total_MW"])
+    row["comstock"] = _gwh(Commercial(state,county,dgen=False,unmatched=False,cbecs=False)["elec_total_MW"])
     row["buildings"] = _gwh(Commercial(state,county,dgen=False)["elec_total_MW"])
     row["units"] = float(Units(state=state,county=county,year=YEAR))
     row["rmm_share"] = residential_types(state,county).get("RMM",0.0)
