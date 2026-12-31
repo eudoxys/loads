@@ -141,11 +141,11 @@ ComStock, #79). See [Known discrepancies](#known-discrepancies).
 | File | Contents | Made by | Inputs | Last changed |
 |---|---|---|---|---|
 | `wecc_estimate.csv.gz` | hourly load of the 407 WECC counties, 2018–2022 UTC (MW): the TSGAM estimate rescaled month by month to `county_mwh.csv` + monthly `county_dg.csv.gz` (gross load) | `wecc_estimate.py` | `Estimator` with the MAPE-best medoid harmonics (`loads/clusters.csv`, `loads/_explore/explore_estimator_clusters.csv`), NSRDB weather, `county_mwh.csv`, `county_dg.csv.gz` | `608b9c4` 2026-10-21 |
-| `wecc_total_estimate.csv.gz` | the same counties and hours, uncalibrated `Estimator` load (no rescaling, no DG) | `wecc_total_estimate.py` (PR #68) | `Estimator` with the PES GM 2027 Table II medoid harmonics | `9aefed7` 2026-11-12 |
+| `wecc_total_estimate.csv.gz` | the same counties and hours, uncalibrated `Estimator` load (no rescaling, no DG); its commercial buildings are scaled to CBECS 2018 by census division (DESIGN decision 3e) | `wecc_total_estimate.py --refresh` (PR #68; rebuilt in PR #100) | `Estimator` with the PES GM 2027 Table II medoid harmonics | PR #100 2026-12-31 |
 | `wecc_total_estimate_marimo.py` | viewer for `wecc_total_estimate.csv.gz` | | | |
 | `node_estimate.csv.gz` | hourly load of 115 WECC240 nodes (US counties plus Canadian and Mexican node loads), uncalibrated, no DG | `node_estimate.py` | the raw county estimates in the `wecc_estimate.py` cache (`Estimate_2018-2022.csv.gz`, before rescaling), `wecc240` `bus_gis.csv`, `county_node_map.csv` and foreign node files | `608b9c4` 2026-10-21 |
 | `node_estimate_cf.csv` | county → node factors of `node_estimate.py` (`county_st`, `node`, `cf`, `method`: 112 `bus`, 339 `nearest` rows) | `node_estimate.py` | `wecc240` busses and nearest-node map | `12378b6` 2026-10-21 |
-| `node_estimate_total.csv.gz` | `node_estimate.py -i wecc_total_estimate.csv.gz` | `node_estimate.py` (PR #67) | `wecc_total_estimate.csv.gz` | `1b07a0c` 2026-11-12 |
+| `node_estimate_total.csv.gz` | `node_estimate.py -i wecc_total_estimate.csv.gz` (with the CBECS scaling) | `node_estimate.py` (PR #67; rebuilt in PR #100) | `wecc_total_estimate.csv.gz` | PR #100 2026-12-31 |
 | `node_estimate_total_marimo.py` | viewer for `node_estimate_total.csv.gz` | | | |
 
 ### Balancing authorities and calibrated outputs
@@ -242,5 +242,10 @@ each county's weather. For example, in 2018 `county_dg.csv.gz` has
   Its docstring and the skill have not been changed yet.
 - `county_dg.csv` and `county_dg.csv.gz` are not the same data (368 vs 369
   counties, values differ by up to 2.1 MW).
+- Only `wecc_total_estimate.csv.gz` and `node_estimate_total.csv.gz` have the
+  CBECS scaling of the commercial buildings (DESIGN decision 3e).
+  `wecc_estimate.csv.gz`, `node_estimate.csv.gz` and the calibrated files
+  derived from them are from before it; `wecc_estimate.csv.gz` is rebuilt
+  after `county_mwh.csv` holds EIA retail sales (see `TODO.md`).
 - `examples/county_dg.csv.gz` and `examples/county_cf.csv` are copies of
   `county_dg.csv.gz` and `county_cf.csv`.

@@ -35,9 +35,13 @@
   NV commercial load is 69% above its EIA sales and OR 42% below
   (`loads/README.md`, *Commercial coverage by state*)
 
-- [ ] Rebuild the WECC output files (`loads/wecc/*estimate*.csv.gz`) with the
-  CBECS division scaling; the archive load totals stay unscaled (DESIGN
-  decision 3e)
+- [x] Rebuild the uncalibrated WECC estimate (`wecc_total_estimate.csv.gz`,
+  `node_estimate_total.csv.gz`) with the CBECS division scaling; the archive
+  load totals stay unscaled (DESIGN decision 3e)
+
+- [ ] Rebuild `wecc_estimate.csv.gz`, `node_estimate.csv.gz` and the
+  calibrated WECC files with the CBECS division scaling, after
+  `county_mwh.csv` holds EIA retail sales (#75)
 
 - [ ] Find the cause of the CA residential excess (21% above EIA residential
   sales net of DG)
