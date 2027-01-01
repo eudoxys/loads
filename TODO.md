@@ -22,10 +22,25 @@
   retail sales allocated to counties, then rebuild `county_cf.csv`,
   `wecc_estimate.csv.gz` and the node estimates (#75)
 
-- [ ] Use reported site energy for large plants, such as the Morenci and
-  Safford copper mines in Arizona: subtract it from the state's EIA
-  industrial sales before the inventory is scaled, and put it in the
-  plant's county (#77)
+- [x] Use reported site energy for large plants, such as the Morenci and
+  Safford copper mines in Arizona, in `Total`: `Total.add_site()` moves the
+  site energy to the plant's county with the state total unchanged (DESIGN
+  decision 22, #77)
+
+- [x] Use a curated site table with citations by default: the `industry`
+  site data (`industry/data/sites.csv`, eudoxys/industry#18), Arizona
+  Freeport sites first, checked against Morenci Water & Electric's EIA-861
+  sales (`Total(...,sites=True)`, #77)
+
+- [ ] Add sites to the `industry` site data: non-Freeport Arizona mines,
+  other states (eudoxys/industry#18)
+
+- [ ] Use the site loads in `Industrial`/`Agricultural`, `Estimator` and the
+  WECC files, not only in `Total` (#77)
+
+- [ ] Limit the shape of sites and pumping plants with a known equipment
+  capacity (the Mark Wilmer plant of the CAP, 300 MW) without changing
+  their energy
 
 - [x] Correct the commercial floor area and ComStock intensity to CBECS
   2018 by census division (DESIGN decision 3e, `loads/_commercial_cbecs.py`;

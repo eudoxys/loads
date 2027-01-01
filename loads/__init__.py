@@ -181,7 +181,10 @@ What is not promised
   - Industrial and agricultural shapes are operating schedules, not
     measured load; agriculture is flat, and neither responds to weather.
     Their state totals match EIA-861 industrial sales, but their county and
-    NAICS mix is the 2014 inventory's.
+    NAICS mix is the 2014 inventory's: a very large plant is spread over the
+    state by establishment count unless it is in the `industry` site data
+    or registered with `Total.add_site()`, which correct `Total` only (see
+    `loads.total`).
 
   - The CBECS factor corrects a census division, not each state: in 2018
     the commercial load of NV is 69% above its EIA-861 commercial sales and

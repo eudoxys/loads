@@ -184,6 +184,14 @@ added to commercial (`Datacenter.UNLISTED`, `Datacenter.FLOORAREA_SHARE`; see
 `Estimator` adds the load of those operating in each year it estimates, and
 `Datacenter("VA","Prince William",year=2024)` gives the load alone.
 
+The `industry` inventory spreads a very large plant over its state by
+establishment count. `Total` puts the sites of the `industry` site data
+(`industry/data/sites.csv`, such as the Arizona copper mines) in their own
+counties and takes their energy from the other counties' load of the sector,
+so the state total does not change. `Total(...,sites=None)` leaves the site
+data out, and `Total.add_site()` adds other sites (see
+[`loads/README.md`](loads/README.md), *Site Loads*).
+
 ### Industrial and agricultural loads
 
 `Industrial` and `Agricultural` give a county's hourly industrial and
