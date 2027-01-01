@@ -31,7 +31,8 @@ Sibling eudoxys packages are core dependencies (installed from GitHub via
 (county sector small-scale solar; `Residential`/`Commercial` `elec_dg_MW`,
 DESIGN decision 10b; `Industrial`/`Agricultural`, 10d), `industry`
 (county industrial electricity by NAICS code and NAICS load shapes;
-`Industrial`/`Agricultural`, DESIGN decision 4b) and `public_services`
+`Industrial`/`Agricultural`, DESIGN decision 4b; site energy data,
+`industry.Sites`, used by `Total`, decision 22) and `public_services`
 (public-service loads that `Total` adds to commercial and transportation,
 DESIGN decision 3c) and `datacenters` (large data centers by county and
 year, the `datacenter` sector, DESIGN decision 21; the cooling of the unlisted

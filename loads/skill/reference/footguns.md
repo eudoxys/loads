@@ -205,12 +205,15 @@ the tracking issues above or open a new one.
     inventory gives each county the same energy per establishment, so a
     county with one very large plant (the Morenci mine in Greenlee AZ:
     306 GWh modeled, 2,391 GWh reported in 2018) gets too little and the
-    rest of the state too much; state totals are right. → register the site
-    with `Total.add_site(...)` before calling `Total` (it lasts for the
-    session). `Estimator`, `Industrial`/`Agricultural` and the WECC files
-    don't use sites. Check that the site energy is metered at the site,
-    excludes the utility's other customers and is billed in the given
-    sector **[tested]**.
+    rest of the state too much; state totals are right. `Total` corrects
+    the sites in the `industry` site data by default (`sites=True`; the
+    Arizona Freeport sites), so AZ `Total` county values differ from
+    `Industrial`, `Estimator` and the WECC files, which don't use sites.
+    `sites=None` gives the inventory distribution. → for another site,
+    `Total.add_site(...)` before calling `Total` (it lasts for the
+    session); check that the site energy is metered at the site, excludes
+    the utility's other customers and is billed in the given sector
+    **[tested]**.
 
 20. **`Industry`/`Agriculture` are deprecated** (`DeprecationWarning`;
     use `Industrial`/`Agricultural`), and so are `Total.INDUSTRY_LOADSHAPE`/

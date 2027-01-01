@@ -28,6 +28,7 @@ def synthetic(monkeypatch):
         classmethod(lambda cls,state,sector: pd.Series({x:frame(x)[f"elec_{sector}_MW"].sum() for x in ENERGY})))
     monkeypatch.setattr(Total,"_naics_energy",
         classmethod(lambda cls,state,county,sector: pd.Series({"212234":ENERGY[county]/4,"331":ENERGY[county]/4})))
+    monkeypatch.setattr(Total,"_DEFAULT_SITES",[])
     Total.remove_sites()
     yield frame
     Total.remove_sites()
@@ -62,6 +63,54 @@ def test_two_sites_and_mwh(synthetic):
     factor = (3840 - 900) / (3840 - 480)
     assert out["A"] == pytest.approx(600)
     assert out["B"] == pytest.approx(300 + factor * 960)
+
+def test_share(synthetic):
+    """`share` replaces part of the county's NAICS energy"""
+    Total.add_site("XX","C",1000.0,name="part",replaces="212234",share=0.5)
+    data,records = correct(synthetic,"C")
+    assert records[0]["replaced_MWh"] == pytest.approx(0.5 * 2400 / 4)
+    factor = (3840 - 1000) / (3840 - 300)
+    assert data["elec_industrial_MW"].sum() == pytest.approx(1000 + factor * (2400 - 300))
+    with pytest.raises(ValueError):
+        Total.add_site("XX","C",1.0,replaces="212234",share=1.5)
+
+def test_default_sites(synthetic,monkeypatch,tmp_path):
+    """The `industry` site data is used with `sites=True`; a registered site of the same name replaces it"""
+    table = pd.DataFrame({"state":["XX","XX","XX"],"county":["A","B","A"],"year":[2018,2018,2024],
+        "site":["mine","farm","mine"],"energy_GWh":[1.2,0.1,9.9],"naics":["212234","1111",None],
+        "naics_share":[1.0,0.5,None],"source":["s"] * 3,"notes":[""] * 3})
+    rows = sites.default_rows(table,2018)
+    assert [x["name"] for x in rows] == ["mine","farm"]
+    assert rows[0]["energy_MWh"] == pytest.approx(1200) and rows[0]["sector"] == "industrial"
+    assert rows[1]["sector"] == "agricultural" and rows[1]["share"] == 0.5
+    assert all(x["origin"] == "industry" for x in rows)
+    monkeypatch.setattr(Total,"_DEFAULT_SITES",rows)
+    assert [x["name"] for x in Total._active_sites("XX",default=True)] == ["mine","farm"]
+    assert Total._active_sites("XX",default=False) == []
+    Total.add_site("XX","B",300.0,name="mine")
+    active = Total._active_sites("XX",default=True)
+    assert [(x["name"],x["origin"]) for x in active] == [("farm","industry"),("mine","registered")]
+    table_out = Total.sites()
+    assert list(table_out["origin"]) == ["industry","registered"]
+    assert list(Total.sites(default=False)["name"]) == ["mine"]
+    assert Total.sites("YY").empty
+    csvfile = tmp_path / "industry_sites.csv"
+    table.to_csv(csvfile,index=False)
+    Total.remove_sites()
+    Total.read_sites(str(csvfile))
+    assert sorted(Total.sites(default=False)["name"]) == ["farm","mine"]
+
+def test_no_industry_sites(monkeypatch):
+    """An `industry` without `Sites` gives no default sites and a warning"""
+    import builtins # pylint: disable=import-outside-toplevel
+    real = builtins.__import__
+    def fake(name,*args,**kwargs):
+        if name == "industry" and args and args[2] and "Sites" in args[2]:
+            raise ImportError("no Sites")
+        return real(name,*args,**kwargs)
+    monkeypatch.setattr(builtins,"__import__",fake)
+    with pytest.warns(UserWarning,match="no site data"):
+        assert sites.default_sites(2018) == []
 
 def test_shapes(synthetic):
     """Flat, monthly, sector and hourly shapes keep the site energy"""
@@ -107,7 +156,7 @@ def test_registry(synthetic,tmp_path):
     Total.read_sites(str(csvfile))
     table = Total.sites().set_index("name")
     assert table.loc["a","replaces"] == "212234" and table.loc["c","replaces"] == 5.0
-    assert table.loc["a","sector"] == "industrial"
+    assert table.loc["a","sector"] == "industrial" and table.loc["a","origin"] == "registered"
     Total.remove_sites(name="a")
     assert sorted(Total.sites()["name"]) == ["c","x"]
     Total.remove_sites(state="XX")
@@ -131,6 +180,11 @@ def test_total_applies_sites(monkeypatch,tmp_path,synthetic):
     monkeypatch.setattr(total_module.Commercial,"CBECS",False)
     Total.add_site("YY","A",1.0) # another state: no change
     assert Total("XX","A").attrs["sites"] == []
+    monkeypatch.setattr(Total,"_DEFAULT_SITES",[{"name":"data","state":"XX","county":"B","sector":"industrial",
+        "energy_MWh":960.0,"replaces":None,"share":1.0,"shape":None,"source":"s","origin":"industry"}])
+    assert Total("XX","B")["elec_industrial_MW"].sum() == pytest.approx(960 + 960 * (3840 - 960) / 3840)
+    assert Total("XX","B",sites=None).attrs["sites"] == []
+    monkeypatch.setattr(Total,"_DEFAULT_SITES",[])
     Total.add_site("XX","A",1200.0,name="mine",replaces="212234")
     data = Total("XX","A")
     assert data["elec_industrial_MW"].sum() == pytest.approx(1200 + 360 * 2640 / 3720)

@@ -8,8 +8,8 @@ other counties too much. `Total.add_site()` records a site, and `apply()`
 corrects every later `Total` of the site's state:
 
   - every county gives up the energy that the sites in it replace
-    (`replaces`: the county's inventory energy of the site's NAICS code, or a
-    number of MWh), in proportion to its hourly load of the sector;
+    (`replaces`: a share of the county's inventory energy of the site's NAICS
+    code, or a number of MWh), in proportion to its hourly load of the sector;
 
   - the remaining load of the sector in every county of the state is then
     scaled by one factor, so that it and the site energy add up to the state
@@ -32,6 +32,7 @@ $$
 """
 
 import logging
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -43,15 +44,42 @@ _logger = logging.getLogger(__file__)
 SECTORS = ["residential","commercial","industrial","agricultural","transportation"]
 """Sectors a site can be in"""
 
-COLUMNS = ["name","state","county","sector","energy_MWh","replaces","source"]
+COLUMNS = ["name","state","county","sector","energy_MWh","replaces","share","source","origin"]
 """Columns of the site table (`Total.sites()`), besides `shape`"""
+
+def default_sites(year:int) -> list[dict]:
+    """@private Sites of the `industry` site data (`industry.Sites`) for a year
+
+    Each row becomes an industrial site (agricultural for NAICS 11) that
+    replaces `naics_share` of its county's inventory energy of `naics`. An
+    `industry` version without `Sites` gives no sites and a warning.
+    """
+    try:
+        from industry import Sites # pylint: disable=import-outside-toplevel
+    except ImportError:
+        warnings.warn("this version of industry has no site data (industry.Sites); "
+            "Total(...,sites=True) uses only the sites registered with Total.add_site()")
+        return []
+    return default_rows(Sites(year),year)
+
+def default_rows(table:pd.DataFrame,year:int) -> list[dict]:
+    """@private Sites of a table in the format of the `industry` site data, for a year"""
+    result = []
+    for row in table[table["year"] == year].to_dict("records"):
+        naics = row["naics"] if isinstance(row["naics"],str) and row["naics"] else None
+        result.append({"name":row["site"],"state":row["state"],"county":row["county"],
+            "sector":"agricultural" if naics and naics.startswith("11") else "industrial",
+            "energy_MWh":float(row["energy_GWh"]) * 1000,"replaces":naics,
+            "share":float(row["naics_share"]) if naics else 1.0,"shape":None,
+            "source":row["source"],"origin":"industry"})
+    return result
 
 def counties(state:str) -> list[str]:
     """@private Names of the counties of a state"""
     table = Counties()
     return sorted(table.loc[table["ST"] == state,"COUNTY"].tolist())
 
-def check(state:str,county:str,energy_MWh:float,sector:str,replaces,shape) -> None:
+def check(state:str,county:str,energy_MWh:float,sector:str,replaces,shape,share:float=1.0) -> None:
     """@private Check the arguments of `Total.add_site()`"""
     assert county in counties(state), f"{state=} {county=} is not a valid county"
     if sector not in SECTORS:
@@ -61,6 +89,8 @@ def check(state:str,county:str,energy_MWh:float,sector:str,replaces,shape) -> No
     if replaces is not None and not isinstance(replaces,str):
         if not np.isfinite(replaces) or replaces < 0:
             raise ValueError(f"{replaces=} must be a NAICS code, a nonnegative MWh value or None")
+    if not 0 <= share <= 1:
+        raise ValueError(f"{share=} must be between 0 and 1")
     if isinstance(shape,str) and shape not in ["flat","sector"]:
         raise ValueError(f"{shape=} must be 'flat', 'sector', 12 monthly values or an hourly pd.Series")
     if not isinstance(shape,(str,pd.Series,type(None))):
@@ -109,8 +139,10 @@ def replaced_energy(site:dict,naics_energy) -> float:
             "in the industrial or agricultural sector")
     rows = naics_energy(site["state"],site["county"],site["sector"])
     rows = rows[rows.index.astype(str).str.startswith(replaces)]
-    _logger.debug(f"site {site['name']!r}: NAICS {replaces} is {rows.sum():.0f} MWh in {site['county']}")
-    return float(rows.sum())
+    share = float(site.get("share",1.0))
+    _logger.debug(f"site {site['name']!r}: NAICS {replaces} is {rows.sum():.0f} MWh "
+        f"in {site['county']}; {share:.2f} of it is replaced")
+    return float(rows.sum()) * share
 
 def apply(
     data:pd.DataFrame,
@@ -175,7 +207,8 @@ def apply(
             if site["county"] == county:
                 added += profile(site,data.index,load)
             records.append({"name":site["name"],"county":site["county"],"sector":sector,
-                "energy_MWh":site["energy_MWh"],"replaced_MWh":value,"source":site["source"]})
+                "energy_MWh":site["energy_MWh"],"replaced_MWh":value,"source":site["source"],
+                "origin":site.get("origin","registered")})
         new = load * max(scale,0.0) + added
         change = float(new.sum()) - own
         for record in records:

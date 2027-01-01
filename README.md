@@ -185,15 +185,12 @@ added to commercial (`Datacenter.UNLISTED`, `Datacenter.FLOORAREA_SHARE`; see
 `Datacenter("VA","Prince William",year=2024)` gives the load alone.
 
 The `industry` inventory spreads a very large plant over its state by
-establishment count. When the plant's energy is known, register it before
-calling `Total`, for example the Morenci copper mine (2018 purchased
-electricity, Freeport-McMoRan 2022 Climate Report, p. 74):
-
-    Total.add_site("AZ","Greenlee",2391111,name="Morenci",replaces="212234")
-
-Every later `Total` of Arizona then puts the mine in Greenlee County and
-takes the energy from the other counties' industrial load, so the state total
-does not change (see [`loads/README.md`](loads/README.md), *Site Loads*).
+establishment count. `Total` puts the sites of the `industry` site data
+(`industry/data/sites.csv`, such as the Arizona copper mines) in their own
+counties and takes their energy from the other counties' load of the sector,
+so the state total does not change. `Total(...,sites=None)` leaves the site
+data out, and `Total.add_site()` adds other sites (see
+[`loads/README.md`](loads/README.md), *Site Loads*).
 
 ### Industrial and agricultural loads
 

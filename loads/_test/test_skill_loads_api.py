@@ -31,7 +31,7 @@ def test_total_signature():
     for name in ("fuel", "refresh", "sites"):
         assert p[name].kind is inspect.Parameter.KEYWORD_ONLY
     assert p["fuel"].default == "elec" and p["refresh"].default is False
-    assert p["sites"].default is True  # api.md: registered sites (decision 22)
+    assert p["sites"].default is True  # api.md: industry site data + registered sites (decision 22)
     assert "year" not in p  # footguns.md #1: no year argument
     for gone in ("Y", "X", "dg", "date_range", "samples", "percentile", "holdout"):
         assert gone not in p
@@ -224,15 +224,17 @@ def test_commercial_unmatched_documented():
 def test_total_sites_documented():
     # api.md: Total.add_site and its registry (DESIGN.md decision 22, issue #77)
     p = params(loads.Total.add_site)
-    assert list(p) == ["state", "county", "energy_MWh", "sector", "name", "replaces", "shape", "source"]
-    assert p["sector"].default == "industrial"
+    assert list(p) == ["state", "county", "energy_MWh", "sector", "name", "replaces", "share",
+                       "shape", "source"]
+    assert p["sector"].default == "industrial" and p["share"].default == 1.0
     for name in ("replaces", "shape", "name", "source"):
         assert p[name].default is None
     for name in ("remove_sites", "sites", "read_sites"):
         assert callable(getattr(loads.Total, name))
+    assert params(loads.Total.sites)["default"].default is True
     loads.Total.remove_sites()
-    assert list(loads.Total.sites().columns) == ["name", "state", "county", "sector",
-                                                 "energy_MWh", "replaces", "source"]
+    assert list(loads.Total.sites(default=False).columns) == [
+        "name", "state", "county", "sector", "energy_MWh", "replaces", "share", "source", "origin"]
 
 
 def test_commercial_cbecs_documented():

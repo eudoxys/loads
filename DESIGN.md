@@ -1,4 +1,4 @@
-# eudoxys/loads — package design (draft 10)
+# eudoxys/loads — package design (draft 11)
 
 Status: draft, 2026-10-22. Reconstructed from the code on `main` at
 `608b9c4` to record the design for version 1; the decisions below describe
@@ -24,7 +24,8 @@ adds decision 21 (large data centers from `eudoxys/datacenters`, #49). Draft 7,
 EIA industrial sales, #92). Draft 8, 2026-12-28: adds decision 3d (unlisted
 data centers in commercial, #92). Draft 9, 2026-12-31: adds decision 3e
 (commercial buildings scaled to CBECS 2018 by census division). Draft 10,
-2026-12-31: adds decision 22 (site loads in `Total`, #77).
+2026-12-31: adds decision 22 (site loads in `Total`, #77). Draft 11, 2027-01-01:
+edits decision 22 (`Total` uses the `industry` site data by default).
 
 ## Purpose
 
@@ -93,7 +94,7 @@ reversed decision in place and note the date.
 | 19 | The agent skill for users of the package (`SKILL.md`, `reference/`) and its helpers ship inside the package as the `loads.skill` subpackage (the one exception to the flat layout, because a skill is a folder), so the skill always describes the installed version. `import loads` does not import it. `loads/_test/test_skill_loads_api.py` pins, offline, every `loads` behavior the skill documents; a change that breaks one updates the skill in the same PR. |
 | 20 | `Total` only sums the sectors: `Total(state,county,*,fuel="elec",refresh=False)` returns the 2018 `{fuel}_{sector}_MW` columns and `{fuel}_total_MW`, their sum, and nothing more (no weather, DG, net load, prediction or sampling). `Estimator` is the supported prediction API; DG is added to either with `DG.merge`. Resolves open question 2 (2026-11-11). Edited 2026-11-11: AR sampling, removed with the `Total` TSGAM, moved to `Estimator` (`EstimatorConfig.samples`, `percentile`, `random_state`; seeded by default), and `EstimatorConfig(ar=True)` uses `Total`'s AR lags 1–9 (AR stays off by default). Edited 2026-12-31: `sites=True` applies the site loads of decision 22. |
 | 21 | Large data centers are the sector `datacenter`, from `eudoxys/datacenters` through `loads.datacenter.Datacenter(state,county,*,year=None,weather=None)`: the inventory of the year (facilities with more than 40 MW of current or planned IT power that Epoch AI tracks or that have public power data for the site), flat IT load at `LOAD_FACTOR = 1.0` (assumptions), fixed overhead in `elec_baseload_MW` and weather-dependent cooling in `elec_cooling_MW`; years before 2018 are zero. `Total` has `{fuel}_datacenter_MW` (the 2018 load), added after its cache is read, so cached and archived files stay valid and its version is unchanged. `Estimator` does not train on it (it follows the build-out of the sites, not the weather): it adds the load of each target year, with the NSRDB weather of that year, to the prediction or every sample, and reports it in `{fuel}_datacenter_MW`. On by default; leaving `datacenter` out of `EstimatorConfig.sectors` turns it off. Calibration holds it fixed, because it is known by facility: `Calibrate` keeps the frame's `{prefix}_datacenter_MW`, and `CalibrateTotal`/`CalibrateNet` the `CalibrateConfig.fixed` panel; targets include it and the rest of the load is calibrated to meet them. The `Energy` and `aggregate` caches go to version 2. (#49, 2026-12-28) |
-| 22 | Large sites of known energy are registered with `Total.add_site(state,county,energy_MWh,*,sector="industrial",name=None,replaces=None,shape=None,source=None)` and applied by `Total` after its cache is read (private `loads._sites`; issue #77, added 2026-12-31). For each sector with sites in the state, `Total` takes the energy that each site stands for out of its county (`replaces`: a NAICS code prefix, whose county inventory energy is removed, or MWh), scales the remaining sector load of every county of the state by $f = (S - \sum_k E_k)/(S - \sum_k R_k)$ and adds each site's hourly load (flat, the county's sector shape, monthly weights or an hourly series) to its county. The state total of the sector, and so its match to EIA-861 sales, does not change; this equals taking the site energy out of the state's sales before the inventory is scaled. `Total(...,sites=False)` ignores them. The registry is a class attribute (session only, not cached), so cached and archived files stay valid. `Industrial`, `Agricultural`, `Commercial`, `Estimator` and the WECC files don't use it yet; a curated site table and equipment capacity limits are left for later (`TODO.md`). |
+| 22 | Large sites of known energy move their energy to their own county in `Total` (private `loads._sites`; issue #77, added 2026-12-31, edited 2027-01-01). The sites are the 2018 rows of the `industry` site data (`industry.Sites`, `industry/data/sites.csv`, eudoxys/industry decision 31) and the sites registered with `Total.add_site(state,county,energy_MWh,*,sector="industrial",name=None,replaces=None,share=1.0,shape=None,source=None)`; a registered site with the same state and name replaces a row of the site data. `Total(...,sites=True)` (default) uses both, `sites=None` the registered sites only, `sites=False` none. For each sector with sites in the state, `Total` takes the energy that each site stands for out of its county (`replaces`: `share` of the county inventory energy of a NAICS code prefix, or MWh), scales the remaining sector load of every county of the state by $f = (S - \sum_k E_k)/(S - \sum_k R_k)$ and adds each site's hourly load (flat, the county's sector shape, monthly weights or an hourly series) to its county. The state total of the sector, and so its match to EIA-861 sales, does not change; this equals taking the site energy out of the state's sales before the inventory is scaled. The correction is applied after the cache is read, so cached and archived files stay valid. `Industrial`, `Agricultural`, `Commercial`, `Estimator` and the WECC files don't use sites yet, and equipment capacity limits are left for later (`TODO.md`). |
 
 ## Conventions inherited
 
@@ -153,7 +154,7 @@ loads/
   __init__.py        re-exports DG = dgen.DG from eudoxys/dgen (decision 10c)
   _solar_estimator.py SolarEstimator (private, unused by DG default)
   # models
-  total.py           Total(state,county,*,fuel="elec",refresh=False,sites=True), Total.add_site(...): 2018 sector sum only (with public_services, decision 3c, and data centers, decision 21)
+  total.py           Total(state,county,*,fuel="elec",refresh=False,sites=True|None|False), Total.add_site(...): 2018 sector sum only (with public_services, decision 3c, and data centers, decision 21)
   estimator.py       Estimator(county_st,years=None,*,config=EstimatorConfig()): prediction API
   energy.py          Energy(state,counties,year,month=None,*,groupby="1MS",...)
   calibrate.py       Calibrate(data,config); CalibrateTotal(data,config); CalibrateNet(data,config)
@@ -243,9 +244,10 @@ not the sector breakdown. `DG.merge` (`dgen.DG.merge`) adds the all-sector
 1. **Sector loads (2018).** Build each sector frame from its source, scale
    to the county, scale the commercial buildings to CBECS 2018 by census
    division (decision 3e), add the `public_services` load to commercial and
-   transportation (decision 3c), and sum them (`Total`). Registered sites
-   of known energy replace their inventory allocation, with the state total
-   of the sector unchanged (decision 22).
+   transportation (decision 3c), and sum them (`Total`). Sites of known
+   energy (the `industry` site data and registered sites) replace their
+   inventory allocation, with the state total of the sector unchanged
+   (decision 22).
 2. **Prediction.** `Estimator` fits TSGAM on the 2018 sector sum and 2018
    weather (log load, yearly/weekly/daily harmonics, temperature and
    humidity) and predicts the requested years from their weather. The large

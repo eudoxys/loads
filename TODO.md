@@ -27,10 +27,13 @@
   site energy to the plant's county with the state total unchanged (DESIGN
   decision 22, #77)
 
-- [ ] Add a curated site table with citations (Arizona Freeport sites
-  first, then other mines), checked against the EIA-861 sales of utilities
-  whose industrial customers are all listed sites; decide whether it lives
-  in `industry` or `loads` (#77)
+- [x] Use a curated site table with citations by default: the `industry`
+  site data (`industry/data/sites.csv`, eudoxys/industry#18), Arizona
+  Freeport sites first, checked against Morenci Water & Electric's EIA-861
+  sales (`Total(...,sites=True)`, #77)
+
+- [ ] Add sites to the `industry` site data: non-Freeport Arizona mines,
+  other states (eudoxys/industry#18)
 
 - [ ] Use the site loads in `Industrial`/`Agricultural`, `Estimator` and the
   WECC files, not only in `Total` (#77)
