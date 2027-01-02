@@ -54,6 +54,9 @@ _logger = logging.getLogger(__file__)
 FACTORS = os.path.join(os.path.dirname(__file__),"commercial_cbecs.csv")
 """Division factors (see the module docstring)"""
 
+STATE_FACTORS = os.path.join(os.path.dirname(__file__),"commercial_cbecs_states.csv")
+"""State factors (see the module docstring, *State factors*)"""
+
 YEAR = 2018
 """Year of CBECS and of the model"""
 
@@ -94,8 +97,11 @@ COMSTOCK_METADATA = "https://oedi-data-lake.s3.amazonaws.com/nrel-pds-building-s
 _factors = None
 """@private Factors read from `FACTORS`"""
 
-def factor(state:str,unlisted:bool) -> float:
-    """Get the CBECS factor of the census division of a state
+_state_factors = None
+"""@private Factors read from `STATE_FACTORS`"""
+
+def factor(state:str,unlisted:bool,by_state:bool=True) -> float:
+    """Get the CBECS factor of a state
 
     Arguments
     ---------
@@ -104,12 +110,22 @@ def factor(state:str,unlisted:bool) -> float:
 
       - `unlisted`: the value of `loads.datacenter.Datacenter.UNLISTED`
 
+      - `by_state`: the factor $f_s$ of the state (default, DESIGN
+        decision 3f), or the factor $f_D$ of its census division (decision
+        3e)
+
     Returns
     -------
 
-      - `float`: the factor $f_D$, or 1.0 for a state outside the divisions
+      - `float`: the factor, or 1.0 for a state outside the divisions
     """
-    global _factors # pylint: disable=global-statement
+    global _factors,_state_factors # pylint: disable=global-statement
+    if by_state:
+        if _state_factors is None:
+            _state_factors = pd.read_csv(STATE_FACTORS,index_col=0)
+        if state in _state_factors.index:
+            return float(_state_factors.loc[state,"factor_unlisted" if unlisted else "factor_listed"])
+        _logger.debug(f"{state=} has no CBECS state factor, using its division factor")
     if _factors is None:
         _factors = pd.read_csv(FACTORS,index_col=0)
     division = DIVISIONS.get(state)
@@ -159,7 +175,26 @@ def _commercial_sales() -> pd.Series:
     data = data[data.index.get_level_values("part").isin(["A","B","D"])]
     return data.groupby(level="state").com_energy_mwh.sum() / 1000
 
-def calculate() -> pd.DataFrame:
+def _datacenter_sales() -> pd.Series:
+    """@private Listed data center energy in the EIA-861 commercial sales by state (GWh)
+
+    The listed data centers of `Total` (`loads.datacenter.Datacenter`) less
+    those that utilities bill as industrial
+    (`datacenters.Datacenters.industrial_MWh`), not less than zero.
+    """
+    from loads.datacenter import Datacenter # pylint: disable=import-outside-toplevel
+    from datacenters import Datacenters # pylint: disable=import-outside-toplevel
+    listed = Datacenter.table(year=YEAR,weather=False)["elec_total_MW"]
+    listed = listed.groupby(level="state").sum() * 8.76 # GWh
+    industrial = Datacenters.industrial_MWh(YEAR) / 1000
+    return (listed - industrial.reindex(listed.index).fillna(0.0)).clip(lower=0.0)
+
+def _inputs() -> tuple:
+    """@private Inputs of `calculate` and `calculate_states`"""
+    return (_comstock_energy(),{x:_unmatched_energy(x) for x in [True,False]},
+        _public_buildings(),_commercial_sales())
+
+def calculate(inputs:tuple=None) -> pd.DataFrame:
     """Calculate the division factors
 
     Returns
@@ -169,10 +204,7 @@ def calculate() -> pd.DataFrame:
         computing, ComStock coverage, modeled energy (GWh) and the factors
         with and without the unlisted data centers
     """
-    comstock = _comstock_energy()
-    unmatched = {x:_unmatched_energy(x) for x in [True,False]}
-    public = _public_buildings()
-    sales = _commercial_sales()
+    comstock,unmatched,public,sales = inputs or _inputs()
     from fips import Counties # pylint: disable=import-outside-toplevel
     counties = Counties()
     division = counties.set_index("FIPS").ST.map(DIVISIONS)
@@ -202,10 +234,72 @@ def calculate() -> pd.DataFrame:
     result.index.name = "division"
     return result
 
+def calculate_states(inputs:tuple=None) -> pd.DataFrame:
+    """Calculate the state factors (DESIGN decision 3f)
+
+    The CBECS electricity of each division is split over its states in
+    proportion to their EIA-861 commercial sales less the listed data
+    centers that the sales include ($S_s$, because `Total` adds the listed
+    data centers apart from the buildings), and each state's modeled
+    buildings are scaled to its part, less its own public buildings and
+    computing:
+
+    $$
+        f_s = \\frac{c_D \\left(E_D S_s / S_D - P_s - K_s\\right)}{M_s}
+    $$
+
+    Returns
+    -------
+
+      - `pd.DataFrame`: by state, the division, EIA-861 commercial sales
+        and their share of the division, the CBECS part, public buildings,
+        computing, modeled energy (GWh) and the factors with and without the
+        unlisted data centers
+    """
+    comstock,unmatched,public,sales = inputs or _inputs()
+    from fips import Counties # pylint: disable=import-outside-toplevel
+    counties = Counties().drop_duplicates("FIPS").set_index("FIPS")
+    divisions = calculate((comstock,unmatched,public,sales))
+    datacenters = _datacenter_sales().reindex(sales.index).fillna(0.0)
+    buildings = sales - datacenters
+    rows = {}
+    for state,name in DIVISIONS.items():
+        fips = counties[counties.ST == state].index
+        members = [x for x,y in DIVISIONS.items() if y == name]
+        share = buildings.get(state,0.0) / buildings.reindex(members).sum()
+        modeled = comstock.reindex(fips).fillna(0.0).sum()
+        if modeled <= 0: # no ComStock buildings (AK, HI): coverage handles them
+            continue
+        row = {
+            "division": name,
+            "sales_GWh": sales.get(state,0.0),
+            "datacenter_GWh": datacenters.get(state,0.0),
+            "sales_share": share,
+            "cbecs_GWh": divisions.loc[name,"cbecs_GWh"] * share,
+            "public_buildings_GWh": public.get(state,0.0),
+            "computing_GWh": (unmatched[False] - unmatched[True]).reindex(fips).fillna(0.0).sum(),
+            "comstock_GWh": modeled,
+            }
+        coverage = divisions.loc[name,"coverage"]
+        for key,unlisted in [("unlisted",True),("listed",False)]:
+            model = modeled + unmatched[unlisted].reindex(fips).fillna(0.0).sum()
+            target = row["cbecs_GWh"] - row["public_buildings_GWh"] \
+                - (row["computing_GWh"] if unlisted else 0.0)
+            row[f"model_{key}_GWh"] = model
+            row[f"factor_{key}"] = coverage * target / model if model > 0 else 1.0
+        rows[state] = row
+    result = pd.DataFrame(rows).T
+    result.index.name = "state"
+    return result
+
 if __name__ == "__main__":
 
     if "--debug" in sys.argv:
         logging.basicConfig(level=logging.DEBUG)
-    result = calculate()
+    data = _inputs()
+    result = calculate(data)
     result.round(4).to_csv(FACTORS)
     print(result.round(3).to_string())
+    states = calculate_states(data)
+    states.round(4).to_csv(STATE_FACTORS)
+    print(states.round(3).to_string())

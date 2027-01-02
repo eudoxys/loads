@@ -268,9 +268,9 @@ These fail silently or late. The full list with source references is in
 - **Scope.** `elec_datacenter_MW` covers only the facilities listed in
   `datacenters` (over 40 MW, from 2018). The others are one national estimate
   in commercial, spread by floor area, not by where they are. Commercial
-  buildings are scaled to CBECS 2018 by census division, which fixes the
-  division but not each state (2018: NV 69% above its EIA commercial sales,
-  OR 42% below). Other large loads and
+  buildings are scaled to each state's part of the CBECS 2018 electricity
+  of its census division (2018: AZ, NV, UT 4% to 10% above their EIA
+  commercial sales, CA and OR 11% and 12% below). Other large loads and
   EV/transportation load other than transit are not modeled; industrial and agricultural shapes are
   assumed operating schedules (agriculture flat) and their county mix is
   the 2014 inventory's. Say so when results feed decisions.

@@ -243,7 +243,8 @@ each county's weather. For example, in 2018 `county_dg.csv.gz` has
 - `county_dg.csv` and `county_dg.csv.gz` are not the same data (368 vs 369
   counties, values differ by up to 2.1 MW).
 - Only `wecc_total_estimate.csv.gz` and `node_estimate_total.csv.gz` have the
-  CBECS scaling of the commercial buildings (DESIGN decision 3e).
+  CBECS scaling of the commercial buildings, with the division factors of
+  DESIGN decision 3e, not the state factors of decision 3f (see `TODO.md`).
   `wecc_estimate.csv.gz`, `node_estimate.csv.gz` and the calibrated files
   derived from them are from before it; `wecc_estimate.csv.gz` is rebuilt
   after `county_mwh.csv` holds EIA retail sales (see `TODO.md`).

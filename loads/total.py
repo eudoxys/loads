@@ -53,18 +53,18 @@ Their 2018 energy (GWh) is
 which outputs
 
     elec_residential_MW        3552.7
-    elec_commercial_MW         6691.4
+    elec_commercial_MW         5996.9
     elec_industrial_MW         1348.7
     elec_agricultural_MW         21.1
     elec_transportation_MW      160.2
     elec_datacenter_MW            0.0
-    elec_total_MW             11774.1
+    elec_total_MW             11079.6
     dtype: float64
 
 The commercial column includes 2327.7 GWh of `public_services` load and 191.8
 GWh of unlisted data centers, and the transportation column 160.2 GWh of
 `public_services` load. The commercial buildings are scaled to CBECS 2018 by
-census division (Pacific, ×0.699; DESIGN decision 3e, `Commercial.CBECS`).
+state (California, ×0.583; DESIGN decisions 3e and 3f, `Commercial.CBECS`).
 
 To get the non-electric sector loads instead use
 
@@ -344,9 +344,9 @@ class Total(pd.DataFrame):
 
         # the CBECS division scaling of the commercial buildings is applied
         # after the cache is read, so files without it (local or archived)
-        # stay valid (DESIGN decision 3e)
+        # stay valid (DESIGN decisions 3e and 3f)
         if fuel == "elec" and Commercial.CBECS:
-            scale = _commercial_cbecs.factor(state,Datacenter.UNLISTED)
+            scale = _commercial_cbecs.factor(state,Datacenter.UNLISTED,Commercial.CBECS_BY_STATE)
             if scale != 1.0:
                 load = Commercial(state,county,dgen=False,cbecs=False)["elec_total_MW"]
                 load = load.reindex(data.index).fillna(0.0) * (scale - 1)
@@ -522,7 +522,7 @@ class Total(pd.DataFrame):
     @classmethod
     def _state_energy(cls,state:str,sector:str) -> pd.Series:
         """@private 2018 energy (MWh) of a sector in every county of a state, without sites"""
-        key = (state,sector,Commercial.CBECS,Datacenter.UNLISTED,
+        key = (state,sector,Commercial.CBECS,Commercial.CBECS_BY_STATE,Datacenter.UNLISTED,
             repr(cls.INDUSTRY_LOADSHAPE),repr(cls.AGRICULTURE_LOADSHAPE),
             repr(Industrial.WATER_SHARE),Industrial.DATACENTERS,
             repr(Agricultural.WATER_SHARE),Agricultural.DATACENTERS)

@@ -106,10 +106,11 @@ How the estimate is produced
     service, other and vacant buildings that ComStock does not model,
     allocated by their floor area and shaped like the county's ComStock
     load. The electric load of these buildings is then multiplied by one
-    factor per census division, so that each division matches the CBECS
-    2018 electricity of its commercial buildings, less the public buildings
-    that `public_services` adds and the computing of the unlisted data
-    centers (DESIGN decision 3e; 0.70 Pacific to 1.58 West North Central).
+    factor per state, so that each state matches its part of the CBECS 2018
+    electricity of its census division (split by EIA-861 commercial sales
+    less the listed data centers in them), less the public buildings that
+    `public_services` adds and the computing of the unlisted data centers
+    (DESIGN decisions 3e and 3f).
 
   - Residential and commercial `elec_total_MW` are gross of on-site PV, as
     in ResStock and ComStock. Their `elec_dg_MW` is the sector's EIA-861M
@@ -186,9 +187,12 @@ What is not promised
     or registered with `Total.add_site()`, which correct `Total` only (see
     `loads.total`).
 
-  - The CBECS factor corrects a census division, not each state: in 2018
-    the commercial load of NV is 69% above its EIA-861 commercial sales and
-    that of OR 42% below, while AZ, CA and UT are within 4%.
+  - The CBECS factor is split over the states of a census division by
+    their EIA-861 commercial sales. In 2018, the commercial load of AZ, NV
+    and UT is 4% to 10% above their EIA-861 commercial sales and that of CA
+    and OR 11% and 12% below, because the Pacific CBECS electricity is 16%
+    below the Pacific commercial sales. States with commercial-billed oil,
+    gas and irrigation loads (MT, WY, ND, SD) get large factors.
 
   - Neither `Total` nor `Estimator` calibrates to EIA totals. Their results
     are not adjusted to reported state sales unless `loads.calibrate` (or

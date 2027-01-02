@@ -46,9 +46,17 @@
   2018 by census division (DESIGN decision 3e, `loads/_commercial_cbecs.py`;
   AZ, CA and UT commercial load within 4% of EIA sales)
 
-- [ ] Find the state causes that the CBECS division scaling doesn't correct:
-  NV commercial load is 69% above its EIA sales and OR 42% below
-  (`loads/README.md`, *Commercial coverage by state*)
+- [x] Find the state causes that the CBECS division scaling doesn't correct
+  (NV commercial 69% above its EIA sales, OR 42% below): one division factor
+  carried one state's error to the others; the factor is now split by state
+  (DESIGN decision 3f, #102; NV 1.10, OR 0.88)
+
+- [ ] Rebuild `wecc_total_estimate.csv.gz` and `node_estimate_total.csv.gz`
+  with the CBECS state factors (decision 3f); they have the division factors
+
+- [ ] Check the large CBECS state factors (MT 2.95, WY 4.28, ND 3.87, SD
+  2.60): find the commercial-billed load that is not in buildings (oil and
+  gas, irrigation) and take it out of the sales used for the split
 
 - [x] Rebuild the uncalibrated WECC estimate (`wecc_total_estimate.csv.gz`,
   `node_estimate_total.csv.gz`) with the CBECS division scaling; the archive
