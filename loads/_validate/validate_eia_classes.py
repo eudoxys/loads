@@ -1,6 +1,6 @@
 r"""Compare the model sectors with EIA-861 retail sales by customer class
 
-Runs three checks of the gap between the modeled commercial load and the
+Runs four checks of the gap between the modeled load and the
 EIA-861 commercial retail sales (see *EIA Data and Customer Classes* in
 `loads/README.md`):
 
@@ -27,6 +27,12 @@ EIA-861 commercial retail sales (see *EIA Data and Customer Classes* in
      electricity intensity (Table C14), and the CBECS electricity with the
      EIA-861 commercial sales of the division.
 
+  4. **RECS check.** For each state, the `Residential` electricity by end
+     use (heating, cooling and the rest, without DG) is compared with the
+     RECS 2020 household site electricity by end use (Table CE4.1.EL.ST),
+     and the residential total with the EIA-861 residential sales and the
+     `dgen` residential DG (issue #103).
+
 The county sums are cached in the output folder, so an interrupted run
 continues where it stopped.
 
@@ -41,6 +47,7 @@ Inputs
 | Industrial-billed data centers | `datacenters.Datacenters.industrial_MWh` |
 | Retail sales and customers | `eia.Form861Sales` (parts A, B and D) |
 | CBECS 2018 | Tables B1 and C14, https://www.eia.gov/consumption/commercial/data/2018/ |
+| RECS 2020 | Table CE4.1.EL.ST, https://www.eia.gov/consumption/residential/data/2020/state/pdf/ce4.1.el.st.pdf |
 
 Usage
 -----
@@ -96,6 +103,23 @@ CBECS_INTENSITY = {"Mountain":12.8,"Pacific":11.7}
 
 DISTRICTS = r"Irrig|Electrical Dist|Elec Dist|Drain"
 """Utility names that show an irrigation or electrical district"""
+
+RECS_TBTU = pd.DataFrame({
+    "households_M": [2.68,13.18,1.14,1.65,1.04],
+    "total": [124.2,291.5,43.1,62.8,32.3],
+    "heating": [7.1,10.6,2.0,12.1,2.0],
+    "water_heating": [12.1,15.0,2.4,13.6,1.6],
+    "cooling": [44.4,53.6,13.2,4.4,6.0],
+    "refrigerators": [8.4,37.2,3.5,4.6,3.1],
+    "other": [52.1,175.1,22.1,28.1,19.7],
+    },index=pd.Index(["AZ","CA","NV","OR","UT"],name="state"))
+"""RECS 2020 Table CE4.1.EL.ST household site electricity by end use
+(trillion Btu; households in millions). Space heating and air conditioning
+leave out their air handlers, which RECS counts in "other" (about 15% of
+each nationally, Table CE5.1a)"""
+
+TBTU_PER_TWH = 3.412
+"""Trillion Btu per TWh"""
 
 def _gwh(data:pd.Series|pd.DataFrame) -> pd.Series|float:
     """@private Annual energy (GWh) of hourly MW"""
@@ -269,6 +293,53 @@ def comstock_metadata(output:str) -> pd.DataFrame:
     result.to_csv(file)
     return result
 
+def residential_enduses(states:list[str],output:str) -> pd.DataFrame:
+    """@private `Residential` electricity by end use and state (GWh), cached in `output`"""
+    data = []
+    for state in states:
+        file = os.path.join(output,f"residential_{state}_{YEAR}.csv")
+        if os.path.exists(file):
+            data.append(pd.read_csv(file,index_col=0))
+            continue
+        rows = {}
+        for county in _county_names(state):
+            print(f"{state} {county} residential",file=sys.stderr,flush=True)
+            frame = Residential(state,county,dgen=False)
+            rows[county] = {x:_gwh(frame[f"elec_{x}_MW"]) for x in ["baseload","cooling","heating","total"]}
+            rows[county]["units"] = float(Units(state=state,county=county,year=YEAR))
+        result = pd.DataFrame(rows).T
+        result.index.name = "county"
+        result.insert(0,"state",state)
+        result.to_csv(file)
+        data.append(result)
+    return pd.concat(data)
+
+def recs(data:pd.DataFrame,states:list[str],output:str) -> pd.DataFrame:
+    """@private Check 4: residential end uses against RECS 2020 and EIA-861"""
+    model = residential_enduses(states,output).groupby("state").sum(numeric_only=True)
+    known = [x for x in states if x in RECS_TBTU.index]
+    survey = RECS_TBTU.loc[known] / TBTU_PER_TWH * 1000 # GWh
+    eia = sales(states)
+    dg = data.groupby(level="state").dg_residential.sum()
+    result = pd.DataFrame({
+        "model_heating_gwh": model.heating,
+        "recs_heating_gwh": survey.heating,
+        "model_cooling_gwh": model.cooling,
+        "recs_cooling_gwh": survey.cooling,
+        "model_other_gwh": model.baseload,
+        "recs_other_gwh": survey.water_heating + survey.refrigerators + survey.other,
+        "model_total_gwh": model.total,
+        "recs_total_gwh": survey.total,
+        "dg_gwh": dg,
+        "eia_gwh": eia.res_gwh,
+        "units_M": model.units / 1e6,
+        "households_M": RECS_TBTU.households_M,
+        }).loc[states]
+    for name in ["heating","cooling","other","total"]:
+        result[f"{name}_ratio"] = result[f"model_{name}_gwh"] / result[f"recs_{name}_gwh"]
+    result["net_eia_ratio"] = (result.model_total_gwh - result.dg_gwh) / result.eia_gwh
+    return result
+
 def main(argv:list[str]) -> int:
     """@private Run the checks and print the results"""
     parser = argparse.ArgumentParser(description=__doc__.split("\n",1)[0])
@@ -285,7 +356,7 @@ def main(argv:list[str]) -> int:
     data = counties(states,output)
     pd.options.display.width = 200
     for name,func in [("classes",classes),("billing",billing),
-            ("cbecs",lambda x,y: cbecs(x,y,output))]:
+            ("cbecs",lambda x,y: cbecs(x,y,output)),("recs",lambda x,y: recs(x,y,output))]:
         result = func(data,states)
         result.to_csv(os.path.join(output,f"{name}_{YEAR}.csv"))
         print(f"\n{name}\n{result.round(3).to_string()}")

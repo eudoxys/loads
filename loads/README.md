@@ -251,7 +251,7 @@ values. The CBECS check separates two causes:
   irrigation districts (Imperial, Merced, Modesto,
   Turlock) are full utilities, so their commercial sales are not irrigation.
 - **Residential.** The model is 21% above the CA residential sales after the
-  DG is subtracted. This check does not explain it.
+  DG is subtracted (see *Residential load by state*).
 
 #### CBECS division scaling
 
@@ -283,6 +283,46 @@ within 4% of their sales. NV and OR are further from them than before: NV
 commercial is 69% above its sales, and OR 42% below. Their errors have
 another cause than the division's, which these checks don't find. The state
 corrections that remain are listed in [`TODO.md`](../TODO.md).
+
+### Residential load by state
+
+`validate_eia_classes.py` also compares the `Residential` electricity by
+end use (without DG) with the RECS 2020 household site electricity by end use
+(Table CE4.1.EL.ST). All values in GWh; the RECS cooling and heating leave
+out their air handlers, which RECS counts in "other" (about 15% of each
+nationally).
+
+| 2018 model ÷ RECS 2020 | AZ | CA | NV | OR | UT |
+|---|---:|---:|---:|---:|---:|
+| Heating | 1.22 | 3.67 | 2.27 | 1.75 | 2.25 |
+| Cooling | 1.35 | 2.15 | 1.58 | 1.00 | 1.13 |
+| Other end uses | 0.85 | 1.06 | 0.87 | 0.83 | 0.89 |
+| **Total** | **1.05** | **1.35** | **1.15** | **1.02** | **1.02** |
+| Model less DG ÷ EIA-861 residential sales | 1.061 | 1.208 | 1.056 | 0.985 | 0.966 |
+
+| California (GWh) | Model | RECS 2020 | Difference |
+|---|---:|---:|---:|
+| Heating | 11,390.7 | 3,106.7 | 8,284.0 |
+| Cooling | 33,726.1 | 15,709.3 | 18,016.9 |
+| Other end uses | 70,337.5 | 66,617.8 | 3,719.7 |
+| Total | 115,454.3 | 85,433.8 | 30,020.5 |
+
+- The CA excess is in heating and cooling: 26.3 of the 30.0 TWh by which
+  the ResStock AMY2018 load is above RECS 2020. The other end uses are 6%
+  above RECS, while they are 11% to 17% below it in the other four states.
+- CA cooling is 2.15 times the RECS value and heating 3.67 times. The
+  air handlers and the warmer year (2020) account for part of the
+  difference, but not for a factor of two.
+- The housing units (14.42 million, with the vacant ones) are 9% more than
+  the RECS households (13.18 million). ResStock models the vacant units
+  too, so this difference is not in the per-unit load.
+- The `dgen` residential DG (7,851 GWh in CA) is subtracted in full, as if
+  all PV generation were netted against billed energy.
+- Heating is above RECS in every state, so scaling heating and cooling to
+  RECS (with 15% added for the air handlers) does not work alone: it
+  brings CA to 0.94 of its sales, but NV, OR and UT to 0.88 to 0.90 and AZ
+  to 0.98. The correction that remains is in
+  [`TODO.md`](../TODO.md).
 
 ## Water and Wastewater Loads
 
