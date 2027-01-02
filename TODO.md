@@ -58,8 +58,13 @@
   calibrated WECC files with the CBECS division scaling, after
   `county_mwh.csv` holds EIA retail sales (#75)
 
-- [ ] Find the cause of the CA residential excess (21% above EIA residential
-  sales net of DG)
+- [ ] Correct the CA residential excess (21% above EIA residential sales net
+  of DG, #103). The cause is the ResStock AMY2018 heating and cooling of
+  California: 3.67 and 2.15 times RECS 2020 (26.3 of the 30.0 TWh by which
+  CA residential is above RECS; `loads/README.md`, *Residential load by
+  state*). Options: scale heating and cooling by state to RECS 2020 with
+  the air handlers and the 2020 weather taken into account, or scale the
+  residential total by state to RECS 2020 (as CBECS does for commercial)
 
 - [ ] Run `loads/_validate/validate_eia_classes.py` for all WECC states
 
