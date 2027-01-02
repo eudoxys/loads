@@ -35,9 +35,9 @@ The 2018 electric energy (GWh) of the default frame and of the frame with
 the ComStock PV (`dgen=False`) is
 
     columns          dgen=True  dgen=False
-    elec_total_MW       4171.9      4171.9
+    elec_total_MW       3477.4      3477.4
     elec_dg_MW          -150.1         0.0
-    elec_net_MW         4021.8      4171.9
+    elec_net_MW         3327.3      3477.4
 
 Without the CBECS scaling (`cbecs=False`), `elec_total_MW` is 5967.5 GWh.
 
@@ -74,15 +74,15 @@ Caveats
    `elec_total_MW` stays gross. Behind-the-meter exports are not modeled.
 
 5. Unless `cbecs=False`, the electric load is multiplied by one factor for
-   the county's census division, so that the commercial buildings of the
-   division use the CBECS 2018 electricity, less the public buildings that
-   `public_services` adds and, while `Datacenter.UNLISTED` is `True`, the
-   computing that the unlisted data centers replace (DESIGN decision 3e,
-   `loads._commercial_cbecs`). The factors range from 0.70 (Pacific) to
-   1.58 (West North Central); Alameda County CA uses 0.699. One factor
-   corrects the division as a whole: states of a division that differ from
-   it in the same direction keep that difference. The hourly shape and the
-   non-electric load are not changed.
+   the county's state, so that the commercial buildings of the state use
+   its part of the CBECS 2018 electricity of its census division (split by
+   EIA-861 commercial sales less the listed data centers in them), less the
+   public buildings that `public_services` adds and, while
+   `Datacenter.UNLISTED` is `True`, the computing that the unlisted data
+   centers replace (DESIGN decisions 3e and 3f, `loads._commercial_cbecs`).
+   Alameda County CA uses 0.583. With `Commercial.CBECS_BY_STATE = False`
+   the factor of the census division is used instead (Pacific 0.699). The
+   hourly shape and the non-electric load are not changed.
 """
 
 import logging
@@ -179,6 +179,10 @@ class Commercial(pd.DataFrame):
     CBECS = True
     """Default of the `cbecs` argument"""
 
+    CBECS_BY_STATE = True
+    """Use the CBECS factor of the state (DESIGN decision 3f) instead of the
+    factor of its census division (decision 3e)"""
+
     CENSUS_REGIONS = {
         **{x:"Northeast" for x in ["CT","ME","MA","NH","RI","VT","NJ","NY","PA"]},
         **{x:"Midwest" for x in ["IL","IN","MI","OH","WI","IA","KS","MN","MO","NE","ND","SD"]},
@@ -249,8 +253,10 @@ class Commercial(pd.DataFrame):
             is `DGEN`, i.e., `True`)
 
           - `cbecs`: scale the electric load by the CBECS 2018 factor of
-            the county's census division (default is `CBECS`, i.e.,
-            `True`; see `loads._commercial_cbecs` and DESIGN decision 3e).
+            the county's state (default is `CBECS`, i.e., `True`; see
+            `loads._commercial_cbecs` and DESIGN decisions 3e and 3f;
+            `CBECS_BY_STATE = False` uses the factor of the census
+            division).
             The factor is calculated with the unmatched buildings, so use
             it with `unmatched=True`.
 
@@ -443,7 +449,7 @@ class Commercial(pd.DataFrame):
         if unmatched:
             data = self._add_unmatched(data,self.unmatched_energy(state,county))
 
-        # scale the electric load to CBECS 2018 by census division (decision 3e)
+        # scale the electric load to CBECS 2018 by state (decisions 3e, 3f)
         if cbecs is None:
             cbecs = self.CBECS
         if cbecs:
@@ -594,7 +600,7 @@ class Commercial(pd.DataFrame):
     @staticmethod
     def _scale_cbecs(data:pd.DataFrame,state:str) -> pd.DataFrame:
         """@private Multiply the electric load by the CBECS factor of the state's division"""
-        scale = _commercial_cbecs.factor(state,Datacenter.UNLISTED)
+        scale = _commercial_cbecs.factor(state,Datacenter.UNLISTED,Commercial.CBECS_BY_STATE)
         columns = [f"elec_{x}_MW" for x in ["baseload","cooling","heating"] if f"elec_{x}_MW" in data.columns]
         if scale == 1.0 or not columns:
             return data

@@ -127,11 +127,14 @@ columns unchanged). The computing of the "other" buildings is left out while
 `Datacenter.UNLISTED` is `True` **[tested]**, because `Total` and `Estimator` add the
 unlisted data centers. Unless `cbecs=False` (default `CBECS = True`
 **[tested]**), the electric columns are then multiplied by one factor for the
-county's census division (`loads._commercial_cbecs.factor`, DESIGN decision
-3e), so the division's modeled buildings use the CBECS 2018 electricity less
-the `public_services` public buildings and, while `Datacenter.UNLISTED` is
-`True`, the computing that the unlisted data centers replace. The factors are
-0.70 (Pacific) to 1.58 (West North Central). The cached `C` file is unscaled;
+county's state (`loads._commercial_cbecs.factor`, DESIGN decisions 3e and
+3f; `CBECS_BY_STATE = True` **[tested]**), so the state's modeled buildings
+use its part of the CBECS 2018 electricity of its division (split by EIA-861
+commercial sales less the listed data centers in them) less the
+`public_services` public buildings and, while `Datacenter.UNLISTED` is
+`True`, the computing that the unlisted data centers replace (CA 0.583, AZ
+1.433, WY 4.28). `CBECS_BY_STATE = False` uses one factor per division
+(0.70 Pacific to 1.58 West North Central). The cached `C` file is unscaled;
 `Total` applies the same factor to its commercial buildings after its own
 cache is read. `collect` overrides the end-use → category map (`COLLECT`).
 There is no year argument.

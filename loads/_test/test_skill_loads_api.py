@@ -242,6 +242,8 @@ def test_commercial_cbecs_documented():
     p = params(loads.Commercial.__init__)
     assert p["cbecs"].kind is inspect.Parameter.KEYWORD_ONLY
     assert p["cbecs"].default is None and loads.Commercial.CBECS is True
+    # api.md: one factor per state by default (DESIGN.md decision 3f)
+    assert loads.Commercial.CBECS_BY_STATE is True
 
 
 # --- CalibrateEnergyPeak -----------------------------------------------------------

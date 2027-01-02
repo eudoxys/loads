@@ -194,12 +194,16 @@ the tracking issues above or open a new one.
     with other settings. Archived `T_*` files from before #92 count part of
     them twice; use `refresh=True`.
 
-19g. **Commercial is scaled to CBECS by census division.** One factor per
-    division (0.70 Pacific, 1.43 Mountain) corrects the division as a whole,
-    not each state: in 2018 NV commercial is far above its EIA sales and OR
-    far below. → compare a state with EIA-861 sales before using it alone
-    (`loads/_validate/validate_eia_classes.py`); `Commercial.CBECS = False`
-    (or `cbecs=False`) restores the unscaled ComStock load, in `Total` too.
+19g. **Commercial is scaled to CBECS by state.** The division's CBECS
+    electricity is split by EIA-861 commercial sales (CA 0.583, AZ 1.433).
+    States whose EIA commercial sales include oil, gas or irrigation loads
+    get large factors on their buildings (MT 2.95, WY 4.28, ND 3.87), and
+    CA and OR are 11% to 12% below their sales because Pacific CBECS is 16%
+    below them. → compare a state with EIA-861 sales before using it alone
+    (`loads/_validate/validate_eia_classes.py`);
+    `Commercial.CBECS_BY_STATE = False` uses one factor per division,
+    `Commercial.CBECS = False` (or `cbecs=False`) the unscaled ComStock
+    load, in `Total` too.
 
 19h. **Large sites are spread by establishment count.** The `industry`
     inventory gives each county the same energy per establishment, so a

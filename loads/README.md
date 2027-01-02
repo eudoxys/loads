@@ -174,7 +174,7 @@ The mapping depends on these assumptions:
 ### Example: Arizona, 2018
 
 All values in GWh. The model values are sums of `Total("AZ",county)` over the
-15 counties, with the CBECS division scaling (Mountain, ×1.430), and the 2018
+15 counties, with the CBECS state scaling (Arizona, ×1.433), and the 2018
 `dgen` DG. Arizona has 1,951.7 GWh of water supply and
 wastewater load, 2,500.0 GWh of Central Arizona Project pumping and no
 industrial-billed data centers.
@@ -182,10 +182,10 @@ industrial-billed data centers.
 | Class | Model, mapped | Adjustments | Model, comparable | EIA-861 | Ratio |
 |---|---:|---|---:|---:|---:|
 | Residential | 38,271.5 | DG −1,510.7 | 36,760.8 | 34,660.3 | 1.061 |
-| Commercial | 35,071.5 | CAP −2,500.0, water −975.8, DG −730.5 | 30,865.2 | 29,683.6 | 1.040 |
+| Commercial | 35,115.1 | CAP −2,500.0, water −975.8, DG −730.5 | 30,908.8 | 29,683.6 | 1.041 |
 | Industrial | 13,018.6 | water +975.8, DG −24.0 | 13,970.5 | 13,994.4 | 0.998 |
 | Transportation | 31.8 | | 31.8 | 8.0 | 3.97 |
-| Total | 86,393.5 | | 81,628.3 | 78,346.3 | 1.042 |
+| Total | 86,437.1 | | 81,671.9 | 78,346.3 | 1.042 |
 
 - Industrial matches by construction, apart from the industrial DG.
 - Commercial includes the 889.9 GWh of listed data centers in Maricopa and the
@@ -279,10 +279,63 @@ EIA-861 commercial sales (1.19 without it), and the total load 1.06 (1.12):
 | Total | 1.042 | 1.084 | 1.239 | 0.853 | 0.991 |
 
 One factor corrects a division, not each of its states. AZ, CA and UT are
-within 4% of their sales. NV and OR are further from them than before: NV
-commercial is 69% above its sales, and OR 42% below. Their errors have
-another cause than the division's, which these checks don't find. The state
-corrections that remain are listed in [`TODO.md`](../TODO.md).
+within 4% of their sales, but NV is 69% above and OR 42% below, further
+from them than without the scaling.
+
+#### CBECS state scaling
+
+The NV and OR errors come from the division factor itself. Before any
+scaling, the modeled buildings of each state were a very different share of
+its sales:
+
+| ComStock and unmatched buildings ÷ EIA-861 commercial sales | AZ | CA | NV | OR | UT |
+|---|---:|---:|---:|---:|---:|
+| Without any CBECS scaling | 0.62 | 1.20 | 0.90 | 0.59 | 0.56 |
+
+The Mountain factor (1.430) is set mostly by AZ, CO and UT, whose OpenEI
+floor area is short; it raised NV, whose buildings already used 90% of its
+sales. The Pacific factor (0.699) is set by CA, whose ComStock intensity is
+high; it lowered OR and WA, whose intensity is not.
+
+DESIGN decision 3f therefore splits the CBECS electricity of each division
+over its states, in proportion to their EIA-861 commercial sales less the
+listed data centers in those sales (`Total` adds the listed data centers
+apart from the buildings; NV 2,534 GWh, AZ 736 GWh, UT 406 GWh, OR 148 GWh),
+and scales each state's buildings to its part:
+
+$$
+    f_s = \frac{c_D \left(E_D S_s / S_D - P_s - K_s\right)}{M_s}
+$$
+
+The state factors are in `loads/commercial_cbecs_states.csv`
+(`Commercial.CBECS_BY_STATE = True`, the default):
+
+| State | Factor | State | Factor | State | Factor |
+|---|---:|---|---:|---|---:|
+| AZ | 1.433 | NM | 2.075 | CA | 0.583 |
+| CO | 1.306 | UT | 1.544 | OR | 1.220 |
+| ID | 1.647 | WY | 4.284 | WA | 1.324 |
+| MT | 2.945 | NV | 0.780 | | |
+
+| Model ÷ EIA-861, with CBECS state scaling | AZ | CA | NV | OR | UT |
+|---|---:|---:|---:|---:|---:|
+| Commercial | 1.041 | 0.890 | 1.101 | 0.884 | 1.071 |
+| Total | 1.042 | 1.020 | 1.051 | 0.956 | 1.016 |
+
+- NV and OR are now within 12% of their sales, as are the other three
+  states. Commercial is 0.94 of the sales of the five states together (1.03
+  with the division factors), and the total 1.02 (1.06).
+- CA and OR are 11% and 12% below their sales because the Pacific CBECS
+  electricity is 16% below the Pacific EIA-861 commercial sales; the
+  division total is kept at the CBECS value.
+- The split uses EIA sales, so commercial-billed load that is not in
+  buildings (oil and gas fields, irrigation, lighting) goes into the
+  factor of the states that have it: MT 2.95, WY 4.28, ND 3.87 and SD
+  2.60 multiply sparse ComStock buildings. These states are not checked
+  here.
+- `Commercial.CBECS_BY_STATE = False` restores the division factors.
+- The WECC files in `loads/wecc/` were made with the division factors
+  (see [`TODO.md`](../TODO.md)).
 
 ## Water and Wastewater Loads
 
@@ -563,7 +616,7 @@ Arizona, 2018, industrial (GWh), with the site data. The five sites replace
 | Mohave | 646.3 | 447.0 |
 | State | 11,846.8 | 11,846.8 |
 
-The state's `elec_total_MW` (86,393.5 GWh) does not change either. Mines of
+The state's `elec_total_MW` (86,437.1 GWh) does not change either. Mines of
 other operators (in Pinal, Gila and Pima) are not in the site data yet; as
 they are added, further energy moves out of Maricopa.
 
